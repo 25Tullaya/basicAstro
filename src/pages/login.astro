@@ -1,0 +1,177 @@
+---
+import { verifyUser, createSession, readSession } from "../lib/auth";
+// verifyUser ใช้ตรวจสอบชื่อผู้ใช้และรหัสผ่าน / createSession ใช้สร้าง Session สำหรับผู้ใช้ / readSession ใช้อ่านและตรวจสอบ Session
+if (readSession(Astro.cookies.get("session")?.value)) {
+  // Astro.cookies.get("session") ใช้อ่าน Cookie ชื่อ session
+  return Astro.redirect("/");
+}
+
+let error = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const username = String(form.get("username") ?? "").trim();
+  const userPW = String(form.get("userPW") ?? form.get("password") ?? "");
+
+  const user = verifyUser(username, userPW);
+  if (user) {
+    Astro.cookies.set("session123", createSession(user.username), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: import.meta.env.PROD,
+      path: "/",
+      maxAge: 60 * 60 * 8,
+    });
+    return Astro.redirect("/");
+  }
+  error = "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง";
+}
+---
+
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>เข้าสู่ระบบ</title>
+  </head>
+  <body>
+    <main>
+      <form id="login-form" method="POST">
+        <h1>เข้าสู่ระบบ</h1>
+        <p id="login-error" class="error" hidden={!error}>
+          {error}
+        </p>
+        <label>
+          Username (ชื่อผู้ใช้)
+          <input type="text" name="username" required autocomplete="username" />
+        </label>
+        <label>
+          userPW (รหัสผ่าน)
+          <input
+            type="password"
+            name="userPW"
+            required
+            autocomplete="current-password"
+          />
+        </label>
+        <button id="login-btn" type="submit">
+          เข้าสู่ระบบ
+        </button>
+      </form>
+    </main>
+  </body>
+</html>
+
+<script>
+  const form = document.getElementById("login-form") as HTMLFormElement | null;
+  const errorEl = document.getElementById("login-error");
+  const submitBtn = document.getElementById(
+    "login-btn",
+  ) as HTMLButtonElement | null;
+
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!form) return;
+
+    const formData = new FormData(form);
+    const username = String(formData.get("username") ?? "").trim();
+    const userPW = String(formData.get("userPW") ?? "");
+
+    if (errorEl) {
+      errorEl.textContent = "";
+      errorEl.setAttribute("hidden", "");
+    }
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, userPW }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        if (errorEl) {
+          errorEl.textContent = data.error ?? "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง";
+          errorEl.removeAttribute("hidden");
+        }
+        return;
+      }
+
+      if (data.apiKeyBase64) {
+        sessionStorage.setItem("apiKeyBase64", data.apiKeyBase64); //setItem การบันทึกลงดาต้าเบส
+      }
+      window.location.href = "/";
+    } catch {
+      if (errorEl) {
+        errorEl.textContent = "เกิดข้อผิดพลาดในการเชื่อมต่อ";
+        errorEl.removeAttribute("hidden");
+      }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+</script>
+
+<style>
+  body {
+    margin: 0;
+    font-family: Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: linear-gradient(135deg, #f5f3ff, #fdf2f8);
+    min-height: 100vh;
+  }
+  main {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+  }
+  form {
+    width: 100%;
+    max-width: 340px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 24px;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+  }
+  h1 {
+    margin: 0 0 4px;
+    font-size: 22px;
+    color: #111827;
+  }
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+    color: #4b5563;
+  }
+  input {
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 16px;
+  }
+  button {
+    padding: 11px;
+    border: 0;
+    border-radius: 10px;
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+    background: linear-gradient(83deg, #3245ff, #bc52ee);
+  }
+  button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+  .error {
+    margin: 0;
+    color: #b91c1c;
+    font-size: 14px;
+  }
+</style>

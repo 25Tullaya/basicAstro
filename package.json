@@ -12,6 +12,10 @@
     "astro": "astro"
   },
   "dependencies": {
+    "@astrojs/node": "^11.1.15",
     "astro": "^7.4.13"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
   }
 }

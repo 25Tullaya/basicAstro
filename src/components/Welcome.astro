@@ -1,218 +1,493 @@
 ---
-import astroLogo from '../assets/astro.svg';
-import background from '../assets/background.svg';
+import astroLogo from "../assets/astro.svg";
+import background from "../assets/background.svg";
+import type { User } from "../lib/auth";
+
+interface Props {
+  //interfaceกำหนดว่าตัวแปรควรมีข้อมูลประเภทใด Propsเป็นชื่อที่ตั้งขึ้นมาเพื่อกำหนดข้อมูลที่จะส่งเข้ามาในหน้า Astro นี้
+  user: User;
+  apiKeyBase64: string;
+} //interface Props ใช้กำหนดว่าหน้านี้ต้องรับข้อมูลอะไรบ้าง และแต่ละข้อมูลเป็นชนิดใด
+
+const { user, apiKeyBase64 } = Astro.props; //บรรทัดนี้เป็นการรับข้อมูลจาก Astro แล้วแยกข้อมูลออกมาเก็บในตัวแปร
 ---
 
 <div id="container">
-	<img id="background" src={background.src} alt="" fetchpriority="high" />
-	<main>
-		<section id="hero">
-			<a href="https://astro.build">
-				<img src={astroLogo.src} width="115" height="48" alt="Astro Homepage" />
-			</a>
-			<h1>
-				To get started, open the{' '}
-				<code>
-					<pre>src/pages</pre>
-				</code>{' '}
-				directory in your project.
-			</h1>
-			<section id="links">
-				<a class="button" href="https://docs.astro.build">
-					Read our docs
-				</a>
-				<a href="https://astro.build/chat">
-					Join our Discord{' '}
-					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 127.14 96.36">
-						<path
-							fill="currentColor"
-							d="M107.7 8.07A105.15 105.15 0 0 0 81.47 0a72.06 72.06 0 0 0-3.36 6.83 97.68 97.68 0 0 0-29.11 0A72.37 72.37 0 0 0 45.64 0a105.89 105.89 0 0 0-26.25 8.09C2.79 32.65-1.71 56.6.54 80.21a105.73 105.73 0 0 0 32.17 16.15 77.7 77.7 0 0 0 6.89-11.11 68.42 68.42 0 0 1-10.85-5.18c.91-.66 1.8-1.34 2.66-2a75.57 75.57 0 0 0 64.32 0c.87.71 1.76 1.39 2.66 2a68.68 68.68 0 0 1-10.87 5.19 77 77 0 0 0 6.89 11.1 105.25 105.25 0 0 0 32.19-16.14c2.64-27.38-4.51-51.11-18.9-72.15ZM42.45 65.69C36.18 65.69 31 60 31 53s5-12.74 11.43-12.74S54 46 53.89 53s-5.05 12.69-11.44 12.69Zm42.24 0C78.41 65.69 73.25 60 73.25 53s5-12.74 11.44-12.74S96.23 46 96.12 53s-5.04 12.69-11.43 12.69Z"
-						></path>
-					</svg>
-				</a>
-			</section>
-		</section>
-	</main>
+  <!-- กล่องหลักสำหรับครอบเนื้อหาทั้งหมดของหน้าเว็บไซต์ -->
+  <img id="background" src={background.src} alt="" fetchpriority="high" />{" "}
+  <!-- fetchpriority="high" กำหนดให้เบราว์เซอร์ให้ความสำคัญกับการโหลดรูปภาพนี้ -->
+  <main>
+    <section id="hero">
+      <!-- สร้างส่วนหลักของหน้าเว็บไซต์ โดยกำหนด ID เป็น hero -->
+      <a href="https://astro.build">
+        {" "}
+        <!-- สร้างลิงก์ เมื่อคลิกจะไปยังเว็บไซต์ Astro -->
+        <img src={astroLogo.src} width="115" height="48" alt="Astro Homepage" />
+      </a>
+      <h1>
+        To get started, open the
+        <code>
+          {" "}
+          <pre>src/pages</pre>
+        </code>{" "}
+        directory in your project.
+      </h1>
 
-	<a href="https://astro.build/blog/astro-7/" id="news" class="box">
-		<svg width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
-			<path
-				d="M24.667 12c1.333 1.414 2 3.192 2 5.334 0 4.62-4.934 5.7-7.334 12C18.444 28.567 18 27.456 18 26c0-4.642 6.667-7.053 6.667-14Zm-5.334-5.333c1.6 1.65 2.4 3.43 2.4 5.333 0 6.602-8.06 7.59-6.4 17.334C13.111 27.787 12 25.564 12 22.666c0-4.434 7.333-8 7.333-16Zm-6-5.333C15.111 3.555 16 5.556 16 7.333c0 8.333-11.333 10.962-5.333 22-3.488-.774-6-4-6-8 0-8.667 8.666-10 8.666-20Z"
-				fill="#111827"
-			></path>
-		</svg>
-		<h2>What's New in Astro 7.0?</h2>
-		<p>
-			Rust-powered compiler, advanced routing, AI agent support, and more! Click to explore Astro
-			7.0's new features.
-		</p>
-	</a>
+      <section id="user-card">
+        <p>
+          <strong>{user.name}</strong>({user.username})
+        </p>
+        <p>
+          {user.email}· สิทธิ์: {user.role}
+        </p>
+        <p class="token-info">
+          <!-- กำหนด Class token-info เพื่อใช้ตกแต่งด้วย CSS -->
+          Base64 Token:
+          <span id="base64-display">{apiKeyBase64}</span>{" "}
+          <!-- แสดงค่า API Key ที่ถูกเข้ารหัสในรูปแบบ Base64 -->
+          <!-- กำหนด ID เพื่อให้ JavaScript สามารถเข้าถึง Element นี้ได้ -->
+        </p>
+        <a id="logout-link" href="/logout">
+          <!-- กำหนด ID เพื่อให้ JavaScript สามารถตรวจจับการคลิกได้ -->
+          ออกจากระบบ
+        </a>
+      </section>
+      <section id="rates" data-api-key-base64={apiKeyBase64}>
+        <!-- สร้างส่วนสำหรับแสดงข้อมูลอัตราแลกเปลี่ยน -->
+        <!-- กำหนด ID เป็น rates เพื่อให้ JavaScript เข้าถึงได้ -->
+        <!-- data-api-key-base64 เป็น Custom Data Attribute ใช้เก็บค่า Base64 API Key ไว้ใน HTML -->
+        <h2>อัตราแลกเปลี่ยน (1 USD)</h2>
+        <!-- แสดงหัวข้ออัตราแลกเปลี่ยน โดยใช้ 1 USD เป็นสกุลเงินหลัก -->
+        <p id="rates-status">กำลังโหลดข้อมูล...</p>
+        <!-- แสดงสถานะการโหลดข้อมูลจาก API -->{" "}
+        <!-- เช่น กำลังโหลดข้อมูล หรือโหลดข้อมูลไม่สำเร็จ -->
+        <button id="toggle-view-btn" type="button">
+          เปลี่ยนรูปแบบ
+        </button>
+        <ul id="rates-list" hidden></ul>
+        <!-- สร้างรายการสำหรับแสดงอัตราแลกเปลี่ยนแต่ละสกุลเงิน -->
+        <!-- JavaScript จะสร้างรายการ <li> และเพิ่มเข้ามาภายใน <ul> -->
+        <!-- hidden ใช้ซ่อนรายการไว้ก่อน จนกว่าจะโหลดข้อมูลสำเร็จ -->
+        <small id="rates-updated" hidden></small>
+        <!-- สร้างพื้นที่สำหรับแสดงวันที่และเวลาอัปเดตข้อมูลล่าสุด -->
+        <!-- hidden ใช้ซ่อนส่วนนี้ไว้ก่อน จนกว่าจะมีข้อมูลวันที่อัปเดต -->
+      </section>
+    </section>
+  </main>
+  <a href="https://astro.build/blog/astro-7/" id="news" class="box">
+    {" "}
+    <!-- กำหนด ID เป็น news และ Class เป็น box สำหรับใช้ตกแต่ง CSS -->
+    <svg width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path
+        d="M24.667 12c1.333 1.414 2 3.192 2 5.334 0 4.62-4.934 5.7-7.334 12C18.444 28.567 18 27.456 18 26c0-4.642 6.667-7.053 6.667-14Zm-5.334-5.333c1.6 1.65 2.4 3.43 2.4 5.333 0 6.602-8.06 7.59-6.4 17.334C13.111 27.787 12 25.564 12 22.666c0-4.434 7.333-8 7.333-16Zm-6-5.333C15.111 3.555 16 5.556 16 7.333c0 8.333-11.333 10.962-5.333 22-3.488-.774-6-4-6-8 0-8.667 8.666-10 8.666-20Z"
+        fill="#111827"
+      ></path>
+      <!-- path ใช้กำหนดเส้นทางและรูปร่างของภาพ SVG -->
+      <!-- d เก็บข้อมูลพิกัดและเส้นทางของรูปภาพ -->
+      <!-- fill กำหนดสีภายในรูปภาพเป็นสี #111827 -->
+    </svg>
+    <h2>What's New in Astro 7.0?</h2>
+    <!-- แสดงหัวข้อข่าวเกี่ยวกับฟีเจอร์ใหม่ของ Astro 7.0 -->
+    <p>
+      <!-- สร้างย่อหน้าสำหรับแสดงรายละเอียดข่าว -->
+      Rust-powered compiler, advanced routing, AI agent support, and more! Click
+      to explore Astro 7.0's new features.
+      <!-- แสดงรายละเอียดฟีเจอร์ใหม่และข้อความเชิญชวนให้คลิกอ่านเพิ่มเติม -->
+    </p>
+  </a>
 </div>
 
+<script>
+  const API_URL =
+    "https://api.fastforex.io/fetch-multi?from=USD&to=THB,EUR,GBP,CHF,JPY,BND,KHR,IDR,LAK,MYR";
+  //document = เอกสาร HTML ของหน้าเว็บปัจจุบัน getElementById() = ฟังก์ชันค้นหา Element จาก ID "rates" = ID ที่ต้องการค้นหา
+  const ratesSection = document.getElementById("rates"); //ratesSection	rates	เข้าถึงกล่องอัตราแลกเปลี่ยน
+  const statusEl = document.getElementById("rates-status"); //statusEl	rates-status	แสดงสถานะการโหลด
+  const listEl = document.getElementById("rates-list"); //listEl	rates-list	แสดงรายการสกุลเงิน
+  const updatedEl = document.getElementById("rates-updated"); //updatedEl	rates-updated	แสดงวันที่อัปเดต
+  const base64DisplayEl = document.getElementById("base64-display"); //base64DisplayEl	base64-display	แสดง Base64 Token
+  const logoutLink = document.getElementById("logout-link"); //logoutLink	logout-link	เข้าถึงลิงก์ออกจากระบบ
+
+  const toggleViewBtn = document.getElementById("toggle-view-btn");
+  let isGridView = false;
+  toggleViewBtn?.addEventListener("click", () => {
+    isGridView = !isGridView; //มันคือการกลับค่า
+    listEl?.classList.toggle("grid-view", isGridView);
+  });
+
+  logoutLink?.addEventListener("click", () => {
+    sessionStorage.removeItem("apiKeyBase64"); //removeItem คือ การลบmemory ที่ถูกเก็บไว้ใน stroageของบราวเซอร์
+  }); // sessionStorage	พื้นที่จัดเก็บข้อมูลใน Browser
+  //เมื่อผู้ใช้คลิกลิงก์ออกจากระบบ จะลบ API Key ที่เก็บอยู่ใน Session Storage
+
+  function decodeBase64(encoded: string): string {
+    //ถอดรหัส Base64
+    return atob(encoded.trim()); //atob()	ฟังก์ชันถอดรหัส Base64 / encoded	ข้อความ Base64 ที่รับเข้ามา
+  } //หน้าที่: แปลงข้อความที่ถูกเข้ารหัส Base64 ให้กลับมาเป็นข้อความต้นฉบับ
+
+  function formatUpdatedThai(updated: string): string {
+    //ฟังก์ชันแปลงวันที่เป็นภาษาไทย หน้าที่: นำวันที่จาก API มาแปลงเป็นรูปแบบวันที่และเวลาของประเทศไทย
+    if (!updated) return "";
+    const isoString = updated.includes("T")
+      ? updated
+      : updated.replace(" ", "T") + "Z";
+    const date = new Date(isoString); // สร้างข้อมูลวันที่ new Date() = สร้างข้อมูลวันที่ / isoString = วันที่ที่เตรียมรูปแบบไว้แล้ว
+
+    if (isNaN(date.getTime())) return updated; //ตรวจสอบว่าวันที่ถูกต้องหรือไม่
+
+    return new Intl.DateTimeFormat("th-TH", {
+      //Intl.DateTimeFormat() = เครื่องมือจัดรูปแบบวันที่
+      timeZone: "Asia/Bangkok",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).format(date);
+  }
+
+  async function loadRates() {
+    //ฟังก์ชันทำหน้าที่โหลดข้อมูลอัตราแลกเปลี่ยนจาก API
+    //ตรวจสอบ Session Storage ก่อนถ้าไม่มี ให้ดึงจาก HTML ถ้าไม่มีทั้งสองแหล่ง ให้ใช้ข้อความว่าง
+    const base64Key = //เช็คว่าเป็นnull มั้ย
+      sessionStorage.getItem("apiKeyBase64") || //เรียกออกมา
+      ratesSection?.dataset.apiKeyBase64 ||
+      "";
+
+    if (base64DisplayEl && base64Key) {
+      base64DisplayEl.textContent = base64Key; //ถ้าไม่ก็จะโชว์ออกมา base64DisplayElคือตัวแปลเรียกidออกมาใช้
+    } //textContentเป็น Property ของ JavaScript ที่ใช้เข้าถึงหรือกำหนดข้อความภายใน HTML Element โดยสามารถใช้สำหรับนำข้อความไปแสดงบนหน้าเว็บไซต์ หรือเปลี่ยนข้อความที่มีอยู่เดิม
+
+    if (!base64Key) {
+      //ตรวจสอบว่าไม่มีค่า API Key หรือไม่
+      if (statusEl) {
+        //Element แสดงสถานะ
+        statusEl.textContent = "ไม่พบ Base64 API Key กรุณาเข้าสู่ระบบใหม่";
+      }
+      return;
+    }
+
+    try {
+      //เช็คข้อผิดพลาด
+      const apiKey = decodeBase64(base64Key); //apiKey	ตัวแปรเก็บ API Key ที่ถอดรหัสแล้ว / decodeBase64()	เรียกฟังก์ชันถอดรหัส / base64Key	ข้อมูลที่ต้องการถอดรหัส
+      const response = await fetch(API_URL, {
+        //หน้าที่คือส่งคำขอไปยัง FastForex API เพื่อขอข้อมูลอัตราแลกเปลี่ยน
+        //response เพื่อเก็บผลตอบกลับจากAPI / fetch() = ฟังก์ชันสำหรับส่ง HTTP Request / API_URL = URL ปลายทาง / await = รอให้การเรียก API เสร็จสิ้นก่อนทำคำสั่งถัดไป
+        headers: {
+          //ส่วนหัวของ HTTP Request ใช้ส่งข้อมูลเพิ่มเติมไปกับคำขอ
+          "X-API-Key": apiKey,
+        },
+      });
+
+      if (!response.ok) {
+        //ตรวจสอบสถานะ API / response.ok	ตรวจสอบว่า HTTP Status อยู่ในช่วง 200–299 หรือไม่
+        throw new Error(`HTTP ${response.status}`); //throw new Error()พบข้อผิดพลาด จึงแจ้งให้โปรแกรมทราบ สร้างข้อมูลข้อผิดพลาด
+      } //response.status	รหัสสถานะ HTTP
+
+      const data = await response.json(); //รับข้อมูล JSON จาก API / response.json() = แปลง Response Body เป็น JavaScript Object
+      const entries = Object.entries(
+        //Object.entries() หน้าที่คือแปลง Object ให้เป็น Array เพื่อให้ง่ายต่อการวนลูป
+        (data.results ?? {}) as Record<string, number>, //data.results ดึงข้อมูลอัตราแลกเปลี่ยนออกมาจาก Object data
+      ); //as Record เป็นการระบุชนิดข้อมูลให้ TypeScript
+
+      if (entries.length === 0) {
+        //ตรวจสอบว่ามีข้อมูลอัตราแลกเปลี่ยนหรือไม่ entries.length	นับจำนวนข้อมูลใน Array
+        if (statusEl) statusEl.textContent = "ไม่พบข้อมูล"; //statusEl=Element แสดงสถานะ
+        return;
+      }
+
+      if (listEl) {
+        //สร้างรายการอัตราแลกเปลี่ยน ส่วนนี้เป็นการนำข้อมูลที่ได้จาก API มาสร้างเป็นรายการบนหน้าเว็บ
+        listEl.innerHTML = ""; //innerHTML เป็น Property ของ JavaScript คือคำสั่งที่ใช้แสดงหรือเปลี่ยนเนื้อหา HTML ภายใน Element รวมถึง HTML Tag ต่าง ๆ ได้ เช่น <b>, <p>, <div>
+        for (const [currency, value] of entries) {
+          // วนลูปอ่านข้อมูลจาก entries ทีละชุดจนครบทุกสกุลเงิน
+          const li = document.createElement("li"); // สร้าง Element <li> เพื่อใช้เป็นรายการสกุลเงินแต่ละรายการ
+          const strong = document.createElement("strong");
+          strong.textContent = currency; // นำรหัสสกุลเงินจากตัวแปร currency มาใส่ใน <strong>
+          const span = document.createElement("span");
+          span.textContent = Number(value).toFixed(4); // แปลง value ให้เป็นตัวเลข และกำหนดให้แสดงทศนิยม 4 ตำแหน่ง
+          li.append(strong, span); // นำ <strong> และ <span> มาใส่รวมกันภายใน <li>
+          listEl.appendChild(li); // นำ <li> ที่สร้างเสร็จแล้วไปเพิ่มในรายการบนหน้าเว็บไซต์
+        }
+        listEl.removeAttribute("hidden"); // ลบ Attribute hidden เพื่อให้รายการอัตราแลกเปลี่ยนแสดงบนหน้าเว็บไซต์
+      }
+
+      if (statusEl) statusEl.setAttribute("hidden", ""); //  ตรวจสอบว่ามี Element statusEl ถ้ามี ให้เพิ่ม Attribute hidden เพื่อซ่อนข้อความสถานะเดิม
+
+      const updatedThai = formatUpdatedThai(data.updated ?? ""); // เรียกใช้ฟังก์ชัน formatUpdatedThai() เพื่อแปลงวันที่อัปเดตจาก API
+      if (updatedEl && updatedThai) {
+        updatedEl.textContent = `อัปเดตล่าสุด: ${updatedThai}`; // กำหนดข้อความแสดงวันที่อัปเดตล่าสุดบนหน้าเว็บไซต์
+        // ${updatedThai} คือการนำค่าจากตัวแปร updatedThai มาแทรกในข้อความ
+        updatedEl.removeAttribute("hidden"); // ลบ Attribute hidden เพื่อแสดงวันที่อัปเดตบนหน้าเว็บไซต์
+      }
+    } catch (e) {
+      //message	ตัวแปรเก็บข้อความ Error / e	ข้อผิดพลาดที่เกิดขึ้น
+      const message = e instanceof Error ? e.message : "Unknown error"; //instanceof	ตรวจสอบว่าเป็น Object ประเภทใด
+      if (statusEl) {
+        //statusEl	เก็บ Element สถานะ
+        statusEl.textContent = `โหลดข้อมูลไม่สำเร็จ: ${message}`;
+      }
+    }
+  }
+
+  loadRates();
+</script>
+
 <style>
-	#background {
-		position: fixed;
-		top: 0;
-		left: 0;
-		width: 100%;
-		height: 100%;
-		z-index: -1;
-		filter: blur(100px);
-	}
+  #user-card {
+    margin-top: 10px;
+    padding: 10px 14px;
+    background: rgba(255, 255, 255, 0.7);
+    border-radius: 8px;
+    width: 100%;
+    box-sizing: border-box;
+    text-align: center;
+  }
 
-	#container {
-		font-family: Inter, Roboto, 'Helvetica Neue', 'Arial Nova', 'Nimbus Sans', Arial, sans-serif;
-		height: 100%;
-	}
+  #user-card .token-info {
+    margin-top: 4px;
+    font-size: 13px;
+    word-break: break-all;
+  }
 
-	main {
-		height: 100%;
-		display: flex;
-		justify-content: center;
-	}
+  #user-card a {
+    color: #3245ff;
+    font-size: 14px;
+  }
 
-	#hero {
-		display: flex;
-		align-items: start;
-		flex-direction: column;
-		justify-content: center;
-		padding: 16px;
-	}
+  #user-card a#logout-link {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 8px 14px;
+    background: #dc2626;
+    color: white;
+    text-decoration: none;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+  }
 
-	h1 {
-		font-size: 22px;
-		margin-top: 0.25em;
-	}
+  #user-card a#logout-link:hover {
+    background: #b91c1c;
+  }
 
-	#links {
-		display: flex;
-		gap: 16px;
-	}
+  #rates {
+    margin: 24px auto 0;
+    width: 100%;
+    max-width: 520px;
+    box-sizing: border-box;
+  }
 
-	#links a {
-		display: flex;
-		align-items: center;
-		padding: 10px 12px;
-		color: #111827;
-		text-decoration: none;
-		transition: color 0.2s;
-	}
+  #rates h2 {
+    text-align: center;
+  }
 
-	#links a:hover {
-		color: rgb(78, 80, 86);
-	}
+  #rates ul {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
 
-	#links a svg {
-		height: 1em;
-		margin-left: 8px;
-	}
+  #rates :global(li) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+    padding: 8px 12px;
+    background: rgba(201, 14, 14, 0.7);
+    border-radius: 8px;
+    box-sizing: border-box;
+  }
 
-	#links a.button {
-		color: white;
-		background: linear-gradient(83.21deg, #3245ff 0%, #bc52ee 100%);
-		box-shadow:
-			inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-			inset 0 -2px 0 rgba(0, 0, 0, 0.24);
-		border-radius: 10px;
-	}
+  #rates small {
+    color: #4b5563;
+  }
 
-	#links a.button:hover {
-		color: rgb(230, 230, 230);
-		box-shadow: none;
-	}
+  #rates ul.grid-view {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
 
-	pre {
-		font-family:
-			ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, 'DejaVu Sans Mono',
-			monospace;
-		font-weight: normal;
-		background: linear-gradient(14deg, #d83333 0%, #f041ff 100%);
-		-webkit-background-clip: text;
-		-webkit-text-fill-color: transparent;
-		background-clip: text;
-		margin: 0;
-	}
+  #rates ul.grid-view :global(li) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 100px;
+    box-sizing: border-box;
+    padding: 12px;
+    border-radius: 10px;
+    background: white;
+    gap: 8px;
+    text-align: center;
+  }
 
-	h2 {
-		margin: 0 0 1em;
-		font-weight: normal;
-		color: #111827;
-		font-size: 20px;
-	}
+  #background {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    filter: blur(100px);
+  }
 
-	p {
-		color: #4b5563;
-		font-size: 16px;
-		line-height: 24px;
-		letter-spacing: -0.006em;
-		margin: 0;
-	}
+  #container {
+    font-family:
+      Inter, Roboto, "Helvetica Neue", "Arial Nova", "Nimbus Sans", Arial,
+      sans-serif;
+    min-height: 100vh;
+  }
 
-	code {
-		display: inline-block;
-		background:
-			linear-gradient(66.77deg, #f3cddd 0%, #f5cee7 100%) padding-box,
-			linear-gradient(155deg, #d83333 0%, #f041ff 18%, #f5cee7 45%) border-box;
-		border-radius: 8px;
-		border: 1px solid transparent;
-		padding: 6px 8px;
-	}
+  main {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    box-sizing: border-box;
+  }
 
-	.box {
-		padding: 16px;
-		background: rgba(255, 255, 255, 1);
-		border-radius: 16px;
-		border: 1px solid white;
-	}
+  #hero {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    justify-content: center;
+    padding: 24px 16px;
+    width: 100%;
+    max-width: 600px;
+    box-sizing: border-box;
+    text-align: center;
+  }
 
-	#news {
-		position: absolute;
-		bottom: 16px;
-		right: 16px;
-		max-width: 300px;
-		text-decoration: none;
-		transition: background 0.2s;
-		backdrop-filter: blur(50px);
-	}
+  h1 {
+    font-size: 22px;
+    margin-top: 0.25em;
+    text-align: center;
+  }
 
-	#news:hover {
-		background: rgba(255, 255, 255, 0.55);
-	}
+  pre {
+    font-family:
+      ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas,
+      "DejaVu Sans Mono", monospace;
+    font-weight: normal;
+    background: linear-gradient(14deg, #d83333 0%, #f041ff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin: 0;
+  }
 
-	@media screen and (max-height: 368px) {
-		#news {
-			display: none;
-		}
-	}
+  h2 {
+    margin: 0 0 1em;
+    font-weight: normal;
+    color: #111827;
+    font-size: 20px;
+  }
 
-	@media screen and (max-width: 768px) {
-		#container {
-			display: flex;
-			flex-direction: column;
-		}
+  p {
+    color: #4b5563;
+    font-size: 16px;
+    line-height: 24px;
+    letter-spacing: -0.006em;
+    margin: 0;
+  }
 
-		#hero {
-			display: block;
-			padding-top: 10%;
-		}
+  code {
+    display: inline-block;
+    background:
+      linear-gradient(66.77deg, #f3cddd 0%, #f5cee7 100%) padding-box,
+      linear-gradient(155deg, #d83333 0%, #f041ff 18%, #f5cee7 45%) border-box;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    padding: 6px 8px;
+  }
 
-		#links {
-			flex-wrap: wrap;
-		}
+  .box {
+    padding: 16px;
+    background: rgba(255, 255, 255, 1);
+    border-radius: 16px;
+    border: 1px solid white;
+  }
 
-		#links a.button {
-			padding: 14px 18px;
-		}
+  #toggle-view-btn {
+    display: inline-block;
+    margin-top: 8px;
+    margin-bottom: 12px;
+    padding: 8px 14px;
+    background: #2644dc;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+  }
 
-		#news {
-			right: 16px;
-			left: 16px;
-			bottom: 2.5rem;
-			max-width: 100%;
-		}
+  #toggle-view-btn:hover {
+    background: #1e36b5;
+  }
 
-		h1 {
-			line-height: 1.5;
-		}
-	}
+  #news {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    max-width: 300px;
+    text-decoration: none;
+    transition: background 0.2s;
+    backdrop-filter: blur(50px);
+  }
+
+  #news:hover {
+    background: rgba(255, 255, 255, 0.55);
+  }
+
+  @media screen and (max-height: 368px) {
+    #news {
+      display: none;
+    }
+  }
+
+  @media screen and (max-width: 768px) {
+    main {
+      min-height: 100vh;
+      padding: 16px 0;
+    }
+
+    #hero {
+      width: 100%;
+      padding: 20px 16px;
+    }
+
+    #rates {
+      width: 100%;
+      max-width: 100%;
+    }
+
+    #rates ul.grid-view {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #news {
+      position: static;
+      margin: 16px auto;
+      max-width: calc(100% - 32px);
+    }
+
+    h1 {
+      line-height: 1.5;
+    }
+  }
+
+  @media screen and (max-width: 400px) {
+    #rates ul.grid-view {
+      grid-template-columns: 1fr;
+    }
+  }
 </style>
