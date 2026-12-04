@@ -17,7 +17,7 @@ if (Astro.request.method === "POST") {
   const user = verifyUser(username, userPW); //ตรวจสอบ Username และ Password
   if (user) {
     Astro.cookies.set("session123", createSession(user.username), {
-      //กำหนดค่า Cookie / "session123" คือชื่อ Cookie / เรียกฟังก์ชันสร้าง Session โดยใช้ชื่อผู้ใช้
+      //กำหนดค่า Cookie / "session123" คือชื่อ Cookie / เรียกฟังก์ชันสร้าง Session โดยใช้ชื่อผู้ใช้2344234234234
       httpOnly: true, //ให้ Cookie เป็น HttpOnly ลดความเสี่ยงจากการขโมย Session ผ่าน JavaScript
       sameSite: "lax", //อนุญาตการส่ง Cookie ข้ามเว็บไซต์ในบางกรณี
       secure: import.meta.env.PROD, //กำหนดให้ Cookie ส่งผ่านการเชื่อมต่อแบบ HTTPS เท่านั้นเมื่อเว็บไซต์อยู่ในโหมด Production
