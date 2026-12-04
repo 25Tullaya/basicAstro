@@ -9,6 +9,7 @@ if (readSession(Astro.cookies.get("session")?.value)) {
 let error = "";
 
 if (Astro.request.method === "POST") {
+  //5555555555555555555555555555555555555555555555
   //Astro.request.method ใช้ตรวจสอบ Method ของ Request / POST คือ Method ที่ใช้ส่งข้อมูลไปยัง Server
   const form = await Astro.request.formData(); //รับข้อมูลจาดฟอร์ม
   const username = String(form.get("username") ?? "").trim(); //รับชื่อผู้ใช้ / form.get ดึงข้อมูลจากช่อง
