@@ -18,7 +18,7 @@ if (Astro.request.method === "POST") {
   if (user) {
     Astro.cookies.set("session123", createSession(user.username), {
       //กำหนดค่า Cookie / "session123" คือชื่อ Cookie / เรียกฟังก์ชันสร้าง Session โดยใช้ชื่อผู้ใช้ แก้แล้ว 555555555555555555555555
-      httpOnly: true, //ให้ Cookie เป็น HttpOnly ลดความเสี่ยงจากการขโมย Session ผ่าน JavaScript
+      httpOnly: true, //ให้ Cookie เป็น HttpOnly ลดความเสี่ยงจากการขโมย Session ผ่าน JavaScript 555555555555555555555
       sameSite: "lax", //อนุญาตการส่ง Cookie ข้ามเว็บไซต์ในบางกรณี
       secure: import.meta.env.PROD, //กำหนดให้ Cookie ส่งผ่านการเชื่อมต่อแบบ HTTPS เท่านั้นเมื่อเว็บไซต์อยู่ในโหมด Production
       path: "/", //Cookie สามารถใช้งานได้ทุกเส้นทางภายในเว็บไซต์ ต้องการให้ระบบตรวจสอบ Session ได้ทุกหน้า
