@@ -16,7 +16,7 @@ if (Astro.request.method === "POST") {
   const user = verifyUser(username, userPW);
   if (user) {
     Astro.cookies.set("session123", createSession(user.username), {
-      httpOnly: true,// httpOnly: true ป้องกันการเข้าถึง Cookie จาก JavaScript
+      httpOnly: true,// httpOnly: true ป้องกันการเข้าถึง Cookie จาก JavaScript233333
       sameSite: "lax",
       secure: import.meta.env.PROD,
       path: "/",
