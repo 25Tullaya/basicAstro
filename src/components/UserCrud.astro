@@ -1,0 +1,617 @@
+---
+// คอมโพเนนต์จัดการรายชื่อผู้ใช้ (CRUD) โดยเก็บข้อมูลไว้ใน sessionStorage ของเบราว์เซอร์
+---
+
+<section id="user-crud" aria-labelledby="user-crud-title">
+  <div class="crud-header">
+    <div>
+      <h2 id="user-crud-title">จัดการรายชื่อผู้ใช้ (Session Storage)</h2>
+      <p class="crud-subtitle">
+        จำนวนผู้ใช้ทั้งหมด: <strong id="user-count">0</strong> คน
+      </p>
+    </div>
+    <div class="crud-header-actions">
+      <button id="open-add-user-btn" type="button" class="btn-primary">
+        + เพิ่มชื่อผู้ใช้ใหม่
+      </button>
+      <button
+        id="clear-all-users-btn"
+        type="button"
+        class="btn-danger-outline"
+        hidden
+      >
+        ล้างทั้งหมด
+      </button>
+    </div>
+  </div>
+
+  <!-- ฟอร์มสำหรับกรอกชื่อผู้ใช้ใหม่ (Create) -->
+  <form id="add-user-form" class="add-form" hidden>
+    <label for="new-user-name" class="sr-only">
+      ชื่อผู้ใช้คนใหม่
+    </label>
+    <input
+      id="new-user-name"
+      name="name"
+      type="text"
+      placeholder="กรอกชื่อผู้ใช้คนใหม่..."
+      autocomplete="off"
+      maxlength="100"
+      required
+    />
+    <div class="form-actions">
+      <button type="submit" class="btn-save">
+        บันทึก
+      </button>
+      <button id="cancel-add-user-btn" type="button" class="btn-secondary">
+        ยกเลิก
+      </button>
+    </div>
+  </form>
+
+  <p
+    id="crud-feedback"
+    class="crud-feedback"
+    role="status"
+    aria-live="polite"
+    hidden
+  ></p>
+
+  <!-- รายการผู้ใช้ (Read / Update / Delete) -->
+  <p id="users-empty" class="empty-state">
+    ยังไม่มีรายชื่อผู้ใช้ใน Session Storage กดปุ่ม "+ เพิ่มชื่อผู้ใช้ใหม่" เพื่อเริ่มต้น
+  </p>
+  <ul id="users-list" class="users-list" hidden></ul>
+</section>
+
+<script>
+  const STORAGE_KEY = "crudUsers";
+
+  interface StoredUser {
+    id: string;
+    name: string;
+    createdAt: string;
+  }
+
+  const openAddBtn = document.getElementById(
+    "open-add-user-btn",
+  ) as HTMLButtonElement | null;
+  const clearAllBtn = document.getElementById(
+    "clear-all-users-btn",
+  ) as HTMLButtonElement | null;
+  const addForm = document.getElementById(
+    "add-user-form",
+  ) as HTMLFormElement | null;
+  const newUserInput = document.getElementById(
+    "new-user-name",
+  ) as HTMLInputElement | null;
+  const cancelAddBtn = document.getElementById(
+    "cancel-add-user-btn",
+  ) as HTMLButtonElement | null;
+  const usersListEl = document.getElementById(
+    "users-list",
+  ) as HTMLUListElement | null;
+  const emptyEl = document.getElementById("users-empty");
+  const countEl = document.getElementById("user-count");
+  const feedbackEl = document.getElementById("crud-feedback");
+
+  let editingId: string | null = null;
+  let feedbackTimer: number | undefined;
+
+  // Read: อ่านรายชื่อผู้ใช้จาก sessionStorage
+  function getUsers(): StoredUser[] {
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEY); //sessionStorage.getItem() ใช้อ่านข้อมูลจาก Session Storage / STORAGE_KEY เป็นชื่อ Key ที่ใช้ค้นหาข้อมูล โดยกำหนดไว้เป็น "crudUsers"
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return []; //JSON.parse() แปลงข้อมูล JSON ให้กลับมาเป็น JavaScript Array
+      return parsed.filter(
+        //กรองข้อมูลผู้ใช้ที่ถูกต้อง
+        (item): item is StoredUser =>
+          item && typeof item.id === "string" && typeof item.name === "string",
+      );
+    } catch {
+      return []; //return [] ส่ง Array ว่างกลับไปหากไม่มีข้อมูลหรือเกิดข้อผิดพลาด
+    }
+  }
+
+  // บันทึกรายชื่อผู้ใช้ลง sessionStorage
+  function saveUsers(users: StoredUser[]): void {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(users)); //บันทึกข้อมูลลงใน Browser / JSON.stringify() แปลง Array ให้เป็นข้อความ JSON
+  }
+
+  function showFeedback(message: string, isError = false): void {
+    if (!feedbackEl) return;
+    feedbackEl.textContent = message;
+    feedbackEl.classList.toggle("is-error", isError);
+    feedbackEl.removeAttribute("hidden");
+    window.clearTimeout(feedbackTimer);
+    feedbackTimer = window.setTimeout(() => {
+      feedbackEl.setAttribute("hidden", "");
+    }, 3000);
+  }
+
+  // Create: เพิ่มผู้ใช้ใหม่
+  function createUser(rawName: string): boolean {
+    //ประกาศฟังก์ชันเพิ่มผู้ใช้ โดยรับชื่อเข้ามาและส่งผลลัพธ์กลับเป็นจริงหรือเท็จ
+    const name = rawName.trim();
+    if (!name) {
+      //!name หมายถึงไม่มีค่า หรือเป็นข้อความว่าง
+      showFeedback("กรุณากรอกชื่อผู้ใช้", true);
+      return false;
+    }
+
+    const users = getUsers(); //ดึงรายชื่อผู้ใช้เดิมทั้งหมดออกมาก่อน เพื่อเตรียมเพิ่มผู้ใช้ใหม่เข้าไป
+    const id =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+    users.push({
+      //users.push() เพิ่มข้อมูลใหม่เข้าไปใน Array
+      id,
+      name,
+      createdAt: new Date().toISOString(), //createdAt เก็บวันที่และเวลาที่สร้างผู้ใช้
+    });
+    saveUsers(users); //เรียกฟังก์ชัน saveUsers() เพื่อนำรายชื่อผู้ใช้ทั้งหมดที่มีผู้ใช้ใหม่เพิ่มเข้ามาแล้ว ไปบันทึกลงใน Session Storage
+    renderUsers(); //รายชื่อใหม่ปรากฏบนหน้าจอทันทีหลังจากบันทึกข้อมูล
+    showFeedback(`เพิ่มผู้ใช้ "${name}" เรียบร้อยแล้ว`);
+    return true; //ส่งค่ากลับเป็น true หมายถึงการเพิ่มผู้ใช้สำเร็จ ค่านี้จะถูกนำไปตรวจสอบในส่วนที่เรียกใช้ฟังก์ชัน
+  }
+
+  // Update: แก้ไขชื่อผู้ใช้ตาม id
+  function updateUser(id: string, rawName: string): boolean {
+    //รับชื่อและid ใหม่จากUser
+    const name = rawName.trim();
+    if (!name) {
+      showFeedback("ชื่อผู้ใช้ต้องไม่เป็นค่าว่าง", true);
+      return false;
+    }
+
+    const users = getUsers(); //อ่านข้อมูลผู้ใช้ทั้งหมดจากSessionStorage
+    const target = users.find((u) => u.id === id); //ค้นหาผู้ใช้ที่มี id ตรงกัน
+    if (!target) return false;
+
+    target.name = name; //เปลื่อนเป็นชื่อใหม่
+    saveUsers(users); //บันทึกข้อมูลที่แก้ไชแล้ว
+    editingId = null; //เพื่อยกเลิกสถานะการแก้ไขข้อมูล
+    renderUsers(); //แสดงข้อมูลใหม่
+    showFeedback(`อัปเดตชื่อผู้ใช้เป็น "${name}" เรียบร้อยแล้ว`);
+    return true;
+  }
+
+  // Delete: ลบผู้ใช้ตาม id
+  function deleteUser(id: string): void {
+    //จะรับidของผู้ใช้ที่ต้องการลบ / void หมายถึงฟังก์ชันนี้ไม่ได้ส่งค่ากลับ
+    const users = getUsers(); //เรียกใช้ getUsers() เพื่อดึงข้อมูลผู้ใช้ทั้งหมดจาก Session Storage มาเก็บไว้ในตัวแปร users
+    const target = users.find((u) => u.id === id); // u คือผู้ใช้แต่ละคน / u.id === id ตรวจสอบว่า ID ตรงกันหรือไม่ / target เก็บข้อมูลผู้ใช้ที่ค้นพบ
+    const nextUsers = users.filter((u) => u.id !== id); //u.id !== id หมายถึง เลือกเฉพาะผู้ใช้ที่มี ID ไม่ตรงกับ ID ที่ต้องการลบ
+    saveUsers(nextUsers); //nextUsers เก็บรายชื่อผู้ใช้ที่เหลือหลังจากตัดผู้ใช้เป้าหมายออกแล้ว / บันทึกข้อมูลผู้ใช้ที่เหลือลงใน Session Storage
+    if (editingId === id) {
+      //editingId === id ตรวจสอบว่าผู้ใช้ที่กำลังแก้ไขอยู่เป็นคนเดียวกับผู้ใช้ที่กำลังจะลบหรือไม่
+      editingId = null; //editingId = null หากเป็นคนเดียวกัน ให้ยกเลิกสถานะการแก้ไข
+    }
+    renderUsers(); //แสดงรายชื่อผู้ใช้ใหม่ โดยไม่แสดงผู้ใช้ที่ถูกลบไปแล้ว
+    if (target) {
+      //ตรวจสอบว่าพบผู้ใช้ที่ต้องการลบหรือไม่
+      showFeedback(`ลบผู้ใช้ "${target.name}" เรียบร้อยแล้ว`);
+    }
+  }
+
+  // แสดงผลรายการผู้ใช้ทั้งหมดบนหน้าจอ
+  function renderUsers(): void {
+    const users = getUsers();
+
+    if (countEl) {
+      //countEl คือ Element ที่ใช้แสดงจำนวนผู้ใช้
+      countEl.textContent = String(users.length); //users.length นับจำนวนผู้ใช้ทั้งหมด / textContent นำจำนวนไปแสดงบนหน้าเว็บไซต์
+    }
+
+    if (clearAllBtn) {
+      //ควบคุมการแสดงปุ่มล้างข้อมูลทั้งหมด
+      clearAllBtn.hidden = users.length === 0; //ตรวจสอบว่ามีผู้ใช้เป็น0คนหรือไม่
+    }
+
+    if (!usersListEl || !emptyEl) return; //usersListEl คือพื้นที่สำหรับแสดงรายชื่อผู้ใช้ / emptyEl คือพื้นที่แสดงข้อความเมื่อไม่มีข้อมูล
+
+    usersListEl.innerHTML = ""; //ลบเนื้อหาภายในรายการผู้ใช้เดิมทั้งหมด เพื่อเตรียมแสดงข้อมูลชุดใหม่
+
+    if (users.length === 0) {
+      //ตรวจสอบว่ามีผู้ใช้เป็น0คนหรือไม่
+      emptyEl.removeAttribute("hidden"); //แสดงข้อความว่าไม่มีข้อมูล
+      usersListEl.setAttribute("hidden", ""); //ซ่อนพื้นที่รายชื่อผู้ใช้
+      return;
+    }
+
+    emptyEl.setAttribute("hidden", ""); //ซ่อนข้อความว่าไม่มีข้อมูล
+    usersListEl.removeAttribute("hidden"); //แสดงรายชื่อผู้ใช้
+
+    users.forEach((user, index) => {
+      //forEach() ใช้วนลูปข้อมูลผู้ใช้ทุกคนใน Array
+      const li = document.createElement("li");
+      li.className = "user-item"; //กำหนดชื่อคลาสเพื่อใช้ตกแต่งcss
+
+      if (editingId === user.id) {
+        // โหมดแก้ไข (Update)
+        const editForm = document.createElement("form");
+        editForm.className = "edit-inline-form";
+
+        const input = document.createElement("input");
+        input.type = "text";
+        input.value = user.name;
+        input.maxLength = 100;
+        input.required = true;
+        input.setAttribute("aria-label", "แก้ไขชื่อผู้ใช้");
+
+        const actions = document.createElement("div");
+        actions.className = "item-actions";
+
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "submit";
+        saveBtn.className = "btn-save btn-sm";
+        saveBtn.textContent = "บันทึก";
+
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "btn-secondary btn-sm";
+        cancelBtn.textContent = "ยกเลิก";
+        cancelBtn.addEventListener("click", () => {
+          editingId = null;
+          renderUsers();
+        });
+
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") {
+            editingId = null;
+            renderUsers();
+          }
+        });
+
+        editForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          updateUser(user.id, input.value);
+        });
+
+        actions.append(saveBtn, cancelBtn);
+        editForm.append(input, actions);
+        li.appendChild(editForm);
+
+        queueMicrotask(() => {
+          input.focus();
+          input.select();
+        });
+      } else {
+        // โหมดแสดงผลปกติ (Read)
+        const info = document.createElement("div");
+        info.className = "user-info";
+
+        const badge = document.createElement("span");
+        badge.className = "user-index";
+        badge.textContent = `${index + 1}.`;
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "user-name";
+        nameSpan.textContent = user.name;
+
+        info.append(badge, nameSpan);
+
+        const actions = document.createElement("div");
+        actions.className = "item-actions";
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "btn-edit btn-sm";
+        editBtn.textContent = "แก้ไข";
+        editBtn.addEventListener("click", () => {
+          //เมื่อ User กดปุ่มแก้ไข ระบบจะกำหนด ID ของผู้ใช้ที่ต้องการแก้ไขไว้ในตัวแปร editingId
+          editingId = user.id;
+          renderUsers(); //renderUsers() จะตรวจสอบว่า ID ของผู้ใช้ตรงกับ editingId หรือไม่ หากตรงกันจะแสดงช่อง Input ให้แก้ไขชื่อ
+        }); // เมื่อกดบันทึกจากการแก้ไขข้อมูล จะเรียกฟังก์ชัน updateUser()
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "btn-delete btn-sm";
+        deleteBtn.textContent = "ลบ";
+        deleteBtn.addEventListener("click", () => {
+          deleteUser(user.id);
+        });
+
+        actions.append(editBtn, deleteBtn);
+        li.append(info, actions);
+      }
+
+      usersListEl.appendChild(li);
+    });
+  }
+
+  // เปิดฟอร์มเพิ่มชื่อผู้ใช้ใหม่ การเพิ่มข้อมูลผู้ใช้
+  openAddBtn?.addEventListener("click", () => {
+    if (!addForm || !newUserInput) return;
+    addForm.removeAttribute("hidden");
+    newUserInput.focus();
+  });
+
+  // ปิดฟอร์มเพิ่มชื่อผู้ใช้ใหม่
+  cancelAddBtn?.addEventListener("click", () => {
+    if (!addForm || !newUserInput) return;
+    newUserInput.value = "";
+    addForm.setAttribute("hidden", "");
+  });
+
+  // ส่งฟอร์มเพิ่มชื่อผู้ใช้ใหม่
+  addForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!newUserInput) return;
+    if (createUser(newUserInput.value)) {
+      newUserInput.value = "";
+      newUserInput.focus();
+    }
+  });
+
+  // ล้างรายชื่อผู้ใช้ทั้งหมดใน sessionStorage
+  clearAllBtn?.addEventListener("click", () => {
+    if (!confirm("ต้องการลบรายชื่อผู้ใช้ทั้งหมดออกจาก Session Storage หรือไม่?")) {
+      return;
+    }
+    sessionStorage.removeItem(STORAGE_KEY);
+    editingId = null;
+    renderUsers();
+    showFeedback("ล้างรายชื่อผู้ใช้ทั้งหมดเรียบร้อยแล้ว");
+  });
+
+  // โหลดรายการครั้งแรกเมื่อเปิดหน้าเว็บ
+  renderUsers();
+</script>
+
+<style>
+  #user-crud {
+    margin-top: 20px;
+    padding: 16px;
+    background: rgba(255, 255, 255, 0.85);
+    border-radius: 12px;
+    width: 100%;
+    max-width: 520px;
+    box-sizing: border-box;
+    text-align: left;
+    box-shadow: 0 4px 16px rgba(17, 24, 39, 0.06);
+  }
+
+  .crud-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  .crud-header h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: #111827;
+  }
+
+  .crud-subtitle {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: #4b5563;
+  }
+
+  .crud-header-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .add-form {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  .add-form input,
+  :global(.edit-inline-form input) {
+    flex: 1 1 200px;
+    padding: 8px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 14px;
+    box-sizing: border-box;
+    background: #fff;
+    color: #111827;
+  }
+
+  .add-form input:focus,
+  :global(.edit-inline-form input:focus) {
+    outline: 2px solid #3245ff;
+    outline-offset: 1px;
+    border-color: transparent;
+  }
+
+  .form-actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  .btn-primary,
+  .btn-save,
+  .btn-secondary,
+  .btn-danger-outline,
+  :global(.btn-edit),
+  :global(.btn-delete),
+  :global(.btn-save),
+  :global(.btn-secondary) {
+    padding: 8px 12px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    transition:
+      opacity 0.15s,
+      background 0.15s;
+  }
+
+  .btn-primary {
+    background: linear-gradient(83deg, #3245ff, #bc52ee);
+    color: #fff;
+    font-weight: 500;
+  }
+
+  .btn-primary:hover {
+    opacity: 0.9;
+  }
+
+  .btn-save,
+  :global(.btn-save) {
+    background: #16a34a;
+    color: #fff;
+  }
+
+  .btn-save:hover,
+  :global(.btn-save:hover) {
+    background: #15803d;
+  }
+
+  .btn-secondary,
+  :global(.btn-secondary) {
+    background: #e5e7eb;
+    color: #111827;
+  }
+
+  .btn-secondary:hover,
+  :global(.btn-secondary:hover) {
+    background: #d1d5db;
+  }
+
+  .btn-danger-outline {
+    background: transparent;
+    color: #dc2626;
+    border: 1px solid #fca5a5;
+  }
+
+  .btn-danger-outline:hover {
+    background: #fef2f2;
+  }
+
+  :global(.btn-edit) {
+    background: #2563eb;
+    color: #fff;
+  }
+
+  :global(.btn-edit:hover) {
+    background: #1d4ed8;
+  }
+
+  :global(.btn-delete) {
+    background: #dc2626;
+    color: #fff;
+  }
+
+  :global(.btn-delete:hover) {
+    background: #b91c1c;
+  }
+
+  :global(.btn-sm) {
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+
+  .crud-feedback {
+    margin: 0 0 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    background: #ecfdf5;
+    color: #065f46;
+  }
+
+  .crud-feedback.is-error {
+    background: #fef2f2;
+    color: #991b1b;
+  }
+
+  .empty-state {
+    margin: 4px 0 0;
+    padding: 14px;
+    border: 1px dashed #d1d5db;
+    border-radius: 8px;
+    text-align: center;
+    font-size: 14px;
+    color: #6b7280;
+  }
+
+  .users-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  :global(.user-item) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-sizing: border-box;
+  }
+
+  :global(.user-info) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  :global(.user-index) {
+    font-size: 13px;
+    color: #6b7280;
+    flex-shrink: 0;
+  }
+
+  :global(.user-name) {
+    font-size: 15px;
+    color: #111827;
+    font-weight: 500;
+    word-break: break-word;
+  }
+
+  :global(.item-actions) {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  :global(.edit-inline-form) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+</style>

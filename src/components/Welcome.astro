@@ -2,6 +2,7 @@
 import astroLogo from "../assets/astro.svg";
 import background from "../assets/background.svg";
 import type { User } from "../lib/auth";
+import UserCrud from "./UserCrud.astro";
 
 interface Props {
   //interfaceกำหนดว่าตัวแปรควรมีข้อมูลประเภทใด Propsเป็นชื่อที่ตั้งขึ้นมาเพื่อกำหนดข้อมูลที่จะส่งเข้ามาในหน้า Astro นี้
@@ -52,6 +53,7 @@ const { user, apiKeyBase64 } = Astro.props; //บรรทัดนี้เป�
           ออกจากระบบ
         </a>
       </section>
+      <UserCrud />
       <section id="rates" data-api-key-base64={apiKeyBase64}>
         <!-- สร้างส่วนสำหรับแสดงข้อมูลอัตราแลกเปลี่ยน -->
         <!-- กำหนด ID เป็น rates เพื่อให้ JavaScript เข้าถึงได้ -->
@@ -299,7 +301,7 @@ const { user, apiKeyBase64 } = Astro.props; //บรรทัดนี้เป�
     align-items: center;
     gap: 24px;
     padding: 8px 12px;
-    background: rgba(201, 14, 14, 0.7);
+    background: rgba(255, 255, 255, 0.7);
     border-radius: 8px;
     box-sizing: border-box;
   }
