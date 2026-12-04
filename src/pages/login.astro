@@ -9,18 +9,20 @@ if (readSession(Astro.cookies.get("session")?.value)) {
 let error = "";
 
 if (Astro.request.method === "POST") {
-  const form = await Astro.request.formData();
-  const username = String(form.get("username") ?? "").trim();
-  const userPW = String(form.get("userPW") ?? form.get("password") ?? "");
+  //Astro.request.method ใช้ตรวจสอบ Method ของ Request / POST คือ Method ที่ใช้ส่งข้อมูลไปยัง Server
+  const form = await Astro.request.formData(); //รับข้อมูลจาดฟอร์ม
+  const username = String(form.get("username") ?? "").trim(); //รับชื่อผู้ใช้ / form.get ดึงข้อมูลจากช่อง
+  const userPW = String(form.get("userPW") ?? form.get("password") ?? ""); //รับรหัสผ่าน
 
-  const user = verifyUser(username, userPW);
+  const user = verifyUser(username, userPW); //ตรวจสอบ Username และ Password
   if (user) {
     Astro.cookies.set("session123", createSession(user.username), {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: import.meta.env.PROD,
-      path: "/",
-      maxAge: 60 * 60 * 8,
+      //กำหนดค่า Cookie / "session123" คือชื่อ Cookie / เรียกฟังก์ชันสร้าง Session โดยใช้ชื่อผู้ใช้
+      httpOnly: true, //ให้ Cookie เป็น HttpOnly ลดความเสี่ยงจากการขโมย Session ผ่าน JavaScript
+      sameSite: "lax", //อนุญาตการส่ง Cookie ข้ามเว็บไซต์ในบางกรณี
+      secure: import.meta.env.PROD, //กำหนดให้ Cookie ส่งผ่านการเชื่อมต่อแบบ HTTPS เท่านั้นเมื่อเว็บไซต์อยู่ในโหมด Production
+      path: "/", //Cookie สามารถใช้งานได้ทุกเส้นทางภายในเว็บไซต์ ต้องการให้ระบบตรวจสอบ Session ได้ทุกหน้า
+      maxAge: 60 * 60 * 8, //อายุการใช้งาน Cookie
     });
     return Astro.redirect("/");
   }
@@ -63,35 +65,40 @@ if (Astro.request.method === "POST") {
 </html>
 
 <script>
-  const form = document.getElementById("login-form") as HTMLFormElement | null;
+  const form = document.getElementById("login-form") as HTMLFormElement | null; //getElementById()คำสั่งค้นหา HTMLจะค้นหาจาก ID ที่กำหนด
   const errorEl = document.getElementById("login-error");
   const submitBtn = document.getElementById(
     "login-btn",
-  ) as HTMLButtonElement | null;
+  ) as HTMLButtonElement | null; //บอก TypeScript ว่าเป็น ปุ่ม
 
   form?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (!form) return;
+    //form = แบบฟอร์มเข้าสู่ระบบ / ?. = ถ้ามี Form จึงทำงาน
+    e.preventDefault(); //preventDefault() = ป้องกันการทำงานปกติของ Form ที่จะส่งข้อมูลและโหลดหน้าใหม่
+    if (!form) return; //ถ้าไม่มี Form ให้หยุดทำงาน
 
     const formData = new FormData(form);
-    const username = String(formData.get("username") ?? "").trim();
-    const userPW = String(formData.get("userPW") ?? "");
+    const username = String(formData.get("username") ?? "").trim(); //ดึงข้อมูลจากช่องที่มี name="username"
+    const userPW = String(formData.get("userPW") ?? ""); //ดึงข้อมูลจากช่องที่มี name="userPW"
 
     if (errorEl) {
+      //ตรวจสอบว่ามีพื้นที่แสดงข้อความแจ้งเตือนหรือไม่
       errorEl.textContent = "";
       errorEl.setAttribute("hidden", "");
     }
-    if (submitBtn) submitBtn.disabled = true;
+    if (submitBtn) submitBtn.disabled = true; //ตรวจสอบว่ามีปุ่มเข้าสู่ระบบหรือไม่ / disabled = true = ปิดการใช้งานปุ่มชั่วคราว เพื่อป้องกันการกดซ้ำ
 
     try {
+      //ตรวจสอบการเข้าสู่ระบบ
       const res = await fetch("/api/login", {
+        //ส่งคำสั่งไปยังAPI
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, userPW }),
+        headers: { "Content-Type": "application/json" }, //กำหนดรูปแบบข้อมูลที่ส่งไปให้เป็น JSON
+        body: JSON.stringify({ username, userPW }), //นำ Username และ Password มาแปลงเป็น JSON เพื่อส่งไปตรวจสอบ
       });
 
-      const data = await res.json();
+      const data = await res.json(); //เก็บข้อมูลที่ได้รับกลับมา / res.json() = แปลงข้อมูลที่ API ตอบกลับมาเป็น Object
       if (!res.ok || !data.ok) {
+        //ตรวจสอบว่าการเข้าสู่ระบบผิดพลาดหรือไม่ /res.ok = ตรวจสอบว่า Server ตอบกลับสำเร็จหรือไม่ /data.ok = ตรวจสอบว่าการเข้าสู่ระบบสำเร็จหรือไม่
         if (errorEl) {
           errorEl.textContent = data.error ?? "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง";
           errorEl.removeAttribute("hidden");
@@ -102,14 +109,16 @@ if (Astro.request.method === "POST") {
       if (data.apiKeyBase64) {
         sessionStorage.setItem("apiKeyBase64", data.apiKeyBase64); //setItem การบันทึกลงดาต้าเบส
       }
-      window.location.href = "/";
+      window.location.href = "/"; //สั่งให้ Browser เปลี่ยนไปยังหน้าแรกของเว็บไซต์ เมื่อเข้าสู่ระบบสำเร็จ
     } catch {
+      //catch = ทำงานเมื่อเกิดข้อผิดพลาดในส่วน try
       if (errorEl) {
         errorEl.textContent = "เกิดข้อผิดพลาดในการเชื่อมต่อ";
-        errorEl.removeAttribute("hidden");
+        errorEl.removeAttribute("hidden"); //ลบhiddenออก เพื่อแสดงข้อความ
       }
     } finally {
-      if (submitBtn) submitBtn.disabled = false;
+      //finally = ทำงานเป็นขั้นตอนสุดท้าย ไม่ว่าจะเข้าสู่ระบบสำเร็จหรือเกิดข้อผิดพลาด
+      if (submitBtn) submitBtn.disabled = false; //เปิดใช้งานปุ่มเข้าสู่ระบบอีกครั้ง
     }
   });
 </script>
