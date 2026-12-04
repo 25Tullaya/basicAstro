@@ -232,27 +232,28 @@
       li.className = "user-item"; //กำหนดชื่อคลาสเพื่อใช้ตกแต่งcss
 
       if (editingId === user.id) {
+        //เปรียบเทียบว่าID ของผู้ใช้ที่กำลังแก้ไข กับ ID ของผู้ใช้ในรอบปัจจุบัน ตรงกันหรือไม่
         // โหมดแก้ไข (Update)
-        const editForm = document.createElement("form");
-        editForm.className = "edit-inline-form";
+        const editForm = document.createElement("form"); //สร้าง Form สำหรับแก้ไขชื่อผู้ใช้
+        editForm.className = "edit-inline-form"; //กำหนด Class สำหรับตกแต่งด้วย CSS
 
-        const input = document.createElement("input");
-        input.type = "text";
-        input.value = user.name;
-        input.maxLength = 100;
-        input.required = true;
-        input.setAttribute("aria-label", "แก้ไขชื่อผู้ใช้");
+        const input = document.createElement("input"); //สร้างช่องกรอกข้อมูล
+        input.type = "text"; //กำหนดให้กรอกข้อความ
+        input.value = user.name; //นำชื่อเดิมมาแสดงในช่องกรอก
+        input.maxLength = 100; //จำกัดความยาวไม่ให้เกิน100ตัว
+        input.required = true; //กำหนดว่าต้องกรอกข้อมูล
+        input.setAttribute("aria-label", "แก้ไขชื่อผู้ใช้"); //กำหนดคำอธิบายช่องกรอกสำหรับเทคโนโลยีช่วยเหลือ
 
-        const actions = document.createElement("div");
+        const actions = document.createElement("div"); //สร้างพื้นที่สำหรับจัดวางปุ่มบันทึกและยกเลิก
         actions.className = "item-actions";
 
-        const saveBtn = document.createElement("button");
-        saveBtn.type = "submit";
-        saveBtn.className = "btn-save btn-sm";
-        saveBtn.textContent = "บันทึก";
+        const saveBtn = document.createElement("button"); //สร้างปุ่มบันทึก
+        saveBtn.type = "submit"; //ทำให้ปุ่มส่งข้อมูลForm
+        saveBtn.className = "btn-save btn-sm"; //กำหนดclass แต่งcss
+        saveBtn.textContent = "บันทึก"; //กำหนดข้อความปุ่มบันทึก
 
-        const cancelBtn = document.createElement("button");
-        cancelBtn.type = "button";
+        const cancelBtn = document.createElement("button"); //สร้างปุ่มยกเลิก
+        cancelBtn.type = "button"; //กำหนดให้เป็นbuttonเพื่อไม่ให้ส่งForm
         cancelBtn.className = "btn-secondary btn-sm";
         cancelBtn.textContent = "ยกเลิก";
         cancelBtn.addEventListener("click", () => {
@@ -261,100 +262,106 @@
         });
 
         input.addEventListener("keydown", (e) => {
+          //addEventListener("click") ตรวจจับเหตุการณ์เมื่อผู้ใช้คลิกปุ่ม
           if (e.key === "Escape") {
-            editingId = null;
-            renderUsers();
+            editingId = null; //editingId = null ยกเลิกสถานะการแก้ไข
+            renderUsers(); //renderUsers() เรียกแสดงข้อมูลใหม่ ทำให้กลับไปเป็นโหมดปกติ
           }
         });
 
         editForm.addEventListener("submit", (e) => {
-          e.preventDefault();
-          updateUser(user.id, input.value);
+          //ตรวจจับเหตุการณืเมื่อมีการส่งฟอร์ม
+          e.preventDefault(); //ป้องกันพฤติกรรมเริ่มต้นของ Form เช่น การรีโหลดหน้าเว็บ
+          updateUser(user.id, input.value); //updateUser() เรียกฟังก์ชันแก้ไขข้อมูล / user.id ส่ง ID ของผู้ใช้ที่กำลังแก้ไข / input.value ส่งชื่อใหม่ที่กรอกเข้ามา
         });
 
-        actions.append(saveBtn, cancelBtn);
-        editForm.append(input, actions);
-        li.appendChild(editForm);
+        actions.append(saveBtn, cancelBtn); //นำปุ่มบันทึกและยกเลิกไปใส่ในพื้นที่ปุ่ม
+        editForm.append(input, actions); //นำช่องกรอกและพื้นที่ปุ่มไปใส่ใน Form
+        li.appendChild(editForm); //นำ Form ไปใส่ในรายการผู้ใช้
 
         queueMicrotask(() => {
-          input.focus();
-          input.select();
+          //queueMicrotask() กำหนดให้คำสั่งทำงานหลังจากโค้ดปัจจุบันทำงานเสร็จในรอบ Microtask
+          input.focus(); //ให้เคอร์เซอร์ไปอยู่ในช่องกรอก
+          input.select(); //เลือกข้อความทั้งหมดในช่องกรอก เพื่อให้แก้ไขได้สะดวก
         });
       } else {
         // โหมดแสดงผลปกติ (Read)
-        const info = document.createElement("div");
+        const info = document.createElement("div"); //สร้างพื้นที่สำหรับแสดงลำดับและชื่อผู้ใช้
         info.className = "user-info";
 
-        const badge = document.createElement("span");
+        const badge = document.createElement("span"); //สร้าง Element แสดงลำดับผู้ใช้
         badge.className = "user-index";
         badge.textContent = `${index + 1}.`;
 
-        const nameSpan = document.createElement("span");
+        const nameSpan = document.createElement("span"); //สร้าง Element แสดงชื่อผู้ใช้
         nameSpan.className = "user-name";
-        nameSpan.textContent = user.name;
+        nameSpan.textContent = user.name; // นำชื่อผู้ใช้จากข้อมูลมาแสดง
 
-        info.append(badge, nameSpan);
+        info.append(badge, nameSpan); //นำลำดับและชื่อผู้ใช้มาใส่ในพื้นที่แสดงข้อมูล
 
-        const actions = document.createElement("div");
+        const actions = document.createElement("div"); //สร้างพื้นที่สำหรับจัดวางปุ่มจัดการข้อมูลผู้ใช้
         actions.className = "item-actions";
 
-        const editBtn = document.createElement("button");
+        const editBtn = document.createElement("button"); //สร้างปุ่มแก้ไข
         editBtn.type = "button";
         editBtn.className = "btn-edit btn-sm";
-        editBtn.textContent = "แก้ไข";
+        editBtn.textContent = "แก้ไข"; //กำหนดข้อความบนปุ่ม
         editBtn.addEventListener("click", () => {
           //เมื่อ User กดปุ่มแก้ไข ระบบจะกำหนด ID ของผู้ใช้ที่ต้องการแก้ไขไว้ในตัวแปร editingId
           editingId = user.id;
           renderUsers(); //renderUsers() จะตรวจสอบว่า ID ของผู้ใช้ตรงกับ editingId หรือไม่ หากตรงกันจะแสดงช่อง Input ให้แก้ไขชื่อ
         }); // เมื่อกดบันทึกจากการแก้ไขข้อมูล จะเรียกฟังก์ชัน updateUser()
 
-        const deleteBtn = document.createElement("button");
+        const deleteBtn = document.createElement("button"); //สร้างปุ่มสำหรับลบข้อมูลผู้ใช้
         deleteBtn.type = "button";
         deleteBtn.className = "btn-delete btn-sm";
         deleteBtn.textContent = "ลบ";
         deleteBtn.addEventListener("click", () => {
-          deleteUser(user.id);
+          deleteUser(user.id); //เมื่อผู้ใช้กดปุ่มลบ ระบบจะเรียก deleteUser() พร้อมส่ง ID ของผู้ใช้ที่ต้องการลบไปด้วย
         });
 
-        actions.append(editBtn, deleteBtn);
-        li.append(info, actions);
+        actions.append(editBtn, deleteBtn); //นำปุ่มแก้ไขและลบไปใส่ในพื้นที่ปุ่ม
+        li.append(info, actions); //นำพื้นที่แสดงชื่อและพื้นที่ปุ่มไปใส่ในรายการผู้ใช้
       }
 
-      usersListEl.appendChild(li);
+      usersListEl.appendChild(li); //นำรายการผู้ใช้ที่สร้างเสร็จแล้วไปเพิ่มในพื้นที่แสดงรายชื่อบนเว็บไซต์ คำสั่งนี้อยู่ภายใน forEach() จึงทำงานซ้ำตามจำนวนผู้ใช้ ทำให้แสดงผู้ใช้ได้ครบทุกคน
     });
   }
 
   // เปิดฟอร์มเพิ่มชื่อผู้ใช้ใหม่ การเพิ่มข้อมูลผู้ใช้
   openAddBtn?.addEventListener("click", () => {
-    if (!addForm || !newUserInput) return;
-    addForm.removeAttribute("hidden");
-    newUserInput.focus();
+    //?. (Optional Chaining) ตรวจสอบว่ามีปุ่มอยู่หรือไม่ก่อนเรียกใช้งาน
+    if (!addForm || !newUserInput) return; //ตรวจสอบว่ามีฟอร์มและช่องกรอกข้อมูลหรือไม่ ถ้าไม่มีให้หยุดทำงาน
+    addForm.removeAttribute("hidden"); //นำ Attribute hidden ออก เพื่อแสดงฟอร์ม
+    newUserInput.focus(); //ให้เคอร์เซอร์ไปอยู่ในช่องกรอกทันที
   });
 
   // ปิดฟอร์มเพิ่มชื่อผู้ใช้ใหม่
   cancelAddBtn?.addEventListener("click", () => {
     if (!addForm || !newUserInput) return;
-    newUserInput.value = "";
-    addForm.setAttribute("hidden", "");
-  });
+    newUserInput.value = ""; //ล้างข้อความในช่องกรอก
+    addForm.setAttribute("hidden", ""); //เพิ่มAttibute hiddenเพื่อซ่อนฟอร์ม
+  }); //เมื่อกดยกเลิก ระบบจะล้างข้อความที่กรอกและซ่อนฟอร์ม
 
   // ส่งฟอร์มเพิ่มชื่อผู้ใช้ใหม่
   addForm?.addEventListener("submit", (e) => {
-    e.preventDefault();
-    if (!newUserInput) return;
+    //ตรวจจับเมื่อผู้ใช้ส่งฟอร์ม / e คือตัวแปรเก็บข้อมูลเหตุการณ์ที่เกิดขึ้น
+    e.preventDefault(); //ป้องกันการทำงานเริ่มต้นของ Form เช่น การรีโหลดหน้าเว็บ
+    if (!newUserInput) return; //ตรวจสอบว่ามีช่องกรอกข้อมูลหรีอไม่
     if (createUser(newUserInput.value)) {
-      newUserInput.value = "";
-      newUserInput.focus();
+      //เรียกฟังก์ชันเพิ่มผู้ใช้ โดยส่งชื่อที่กรอกเข้าไป
+      newUserInput.value = ""; //ล้าฃช่องกรอกเมื่อเพิ่มข้อมูลสำเร็จ
+      newUserInput.focus(); // ให้เคอร์เซอร์กลับไปช่องกรอกเมื่อเพิ่มข้อมูลสำเร็จ
     }
-  });
+  }); //เมื่อส่งฟอร์ม ระบบจะนำชื่อไปเพิ่มใน Session Storage หากเพิ่มสำเร็จจะล้างช่องกรอกและพร้อมให้เพิ่มข้อมูลใหม่
 
   // ล้างรายชื่อผู้ใช้ทั้งหมดใน sessionStorage
   clearAllBtn?.addEventListener("click", () => {
     if (!confirm("ต้องการลบรายชื่อผู้ใช้ทั้งหมดออกจาก Session Storage หรือไม่?")) {
       return;
-    }
-    sessionStorage.removeItem(STORAGE_KEY);
-    editingId = null;
+    } //confirm() แสดงกล่องข้อความเพื่อยืนยันการลบข้อมูล หากกด Cancel จะได้ค่า false ระบบจะหยุดทำงาน แต่ถ้ากด OK จะได้ค่า true ระบบจะดำเนินการลบข้อมูลผู้ใช้ทั้งหมดต่อไป
+    sessionStorage.removeItem(STORAGE_KEY); //ลบข้อมูลทั้งหมดที่เก็บไว้ภายใต้ Key ที่กำหนดไว้ใน STORAGE_KEY ซึ่งในที่นี้คือ "crudUsers"
+    editingId = null; //ยกเลิกสถานะ
     renderUsers();
     showFeedback("ล้างรายชื่อผู้ใช้ทั้งหมดเรียบร้อยแล้ว");
   });
