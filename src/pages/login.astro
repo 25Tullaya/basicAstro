@@ -17,12 +17,12 @@ if (Astro.request.method === "POST") {
   const user = verifyUser(username, userPW); //ตรวจสอบ Username และ Password555
   if (user) {
     Astro.cookies.set("session123", createSession(user.username), {
-      //กำหนดค่า Cookie / "session123" คือชื่อ Cookie / เรียกฟังก์ชันสร้าง Session โดยใช้ชื่อผู้ใช้ แก้แล้ว ะะะพพพแอแดอดด
-      httpOnly: true, //ให้ Cookie เป็น HttpOnly ลดความเสี่ยงจากการขโมย Session ผ่าน JavaScript
-      sameSite: "lax", //อนุญาตการส่ง Cookie ข้ามเว็บไซต์ในบางกรณี
-      secure: import.meta.env.PROD, //กำหนดให้ Cookie ส่งผ่านการเชื่อมต่อแบบ HTTPS เท่านั้นเมื่อเว็บไซต์อยู่ในโหมด Production
-      path: "/", //Cookie สามารถใช้งานได้ทุกเส้นทางภายในเว็บไซต์ ต้องการให้ระบบตรวจสอบ Session ได้ทุกหน้า
-      maxAge: 60 * 60 * 8, //อายุการใช้งาน Cookie
+      //กำหนดค่า Cookie / "session123" คือชื่อ Cookie / เรียกฟังก์ชันสร้าง Session โดยใช้ชื่อผู้ใช้ แก้แล้ว 999999999999999999
+      httpOnly: true, //ให้ Cookie เป็น HttpOnly ลดความเสี่ยงจากการขโมย Session ผ่าน JavaScript 999999999999999999
+      sameSite: "lax", //อนุญาตการส่ง Cookie ข้ามเว็บไซต์ในบางกรณี 999999999999999999
+      secure: import.meta.env.PROD, //กำหนดให้ Cookie ส่งผ่านการเชื่อมต่อแบบ HTTPS เท่านั้นเมื่อเว็บไซต์อยู่ในโหมด Production 999999999999999999
+      path: "/", //Cookie สามารถใช้งานได้ทุกเส้นทางภายในเว็บไซต์ ต้องการให้ระบบตรวจสอบ Session ได้ทุกหน้า 999999999999999999
+      maxAge: 60 * 60 * 8, //อายุการใช้งาน Cookie 999999999999999999
     });
     return Astro.redirect("/");
   }
