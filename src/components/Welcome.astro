@@ -12,6 +12,7 @@ interface Props {
 
 const { user, apiKeyBase64 } = Astro.props; //บรรทัดนี้เป็นการรับข้อมูลจาก Astro แล้วแยกข้อมูลออกมาเก็บในตัวแปร
 
+// สร้างอักษรย่อสำหรับ Avatar โปรไฟล์ โดยตัดคำนำหน้าไทย (เช่น นาย/นาง/นางสาว) ออกก่อน
 function getProfileInitials(name: string, fallback: string): string {
   const cleaned = name
     .replace(/^(นาย|นางสาว|นาง|ด\.ช\.|ด\.ญ\.|คุณ)\s*/u, "")
@@ -102,41 +103,20 @@ const showUsernameSeparately =
           </a>
         </div>
 
-        <div class="token-grid">
-          <div class="token-row">
-            <div class="token-label-group">
-              <span class="token-label">Access Token</span>
-              <span class="token-tag">sessionStorage</span>
-            </div>
-            <div class="token-value-wrap">
-              <code id="access-token-display" class="token-code">-</code>
-              <button
-                id="copy-access-token-btn"
-                type="button"
-                class="token-copy-btn"
-                title="คัดลอก Access Token"
-              >
-                คัดลอก
-              </button>
+        <!-- [แก้ไข] เอาส่วนแสดง Access Token / Base64 Token และปุ่มรีเฟรชออก เหลือเฉพาะกล่องแสดงข้อมูลลูกค้า -->
+        <!-- [เพิ่มใหม่] กล่องแสดงผลลัพธ์ข้อมูลลูกค้าที่ดึงจาก GET /profile -->
+        <div id="profile-api-section" class="profile-api-section">
+          <div class="profile-api-header">
+            <div class="profile-api-title-group">
+              <span class="profile-api-title">ข้อมูลลูกค้า</span>
             </div>
           </div>
-
-          <div class="token-row">
-            <div class="token-label-group">
-              <span class="token-label">Base64 Token</span>
-              <span class="token-tag is-alt">API Key</span>
-            </div>
-            <div class="token-value-wrap">
-              <code id="base64-display" class="token-code">{apiKeyBase64}</code>
-              <button
-                id="copy-base64-btn"
-                type="button"
-                class="token-copy-btn"
-                title="คัดลอก Base64 Token"
-              >
-                คัดลอก
-              </button>
-            </div>
+          <p id="profile-api-status" class="profile-api-status">
+            กำลังดึงข้อมูลลูกค้า...
+          </p>
+          <div id="profile-api-body" class="profile-api-body" hidden>
+            <dl id="profile-api-grid" class="profile-api-grid"></dl>
+            <div id="profile-api-badges" class="profile-api-badges"></div>
           </div>
         </div>
       </section>
@@ -225,63 +205,171 @@ const showUsernameSeparately =
   const statusEl = document.getElementById("rates-status"); //statusEl	rates-status	แสดงสถานะการโหลด
   const listEl = document.getElementById("rates-list"); //listEl	rates-list	แสดงรายการสกุลเงิน
   const updatedEl = document.getElementById("rates-updated"); //updatedEl	rates-updated	แสดงวันที่อัปเดต
-  const base64DisplayEl = document.getElementById("base64-display"); //base64DisplayEl	base64-display	แสดง Base64 Token
-  const accessTokenDisplayEl = document.getElementById("access-token-display");
-  const copyAccessTokenBtn = document.getElementById(
-    "copy-access-token-btn",
-  ) as HTMLButtonElement | null;
-  const copyBase64Btn = document.getElementById(
-    "copy-base64-btn",
-  ) as HTMLButtonElement | null;
   const logoutLink = document.getElementById("logout-link"); //logoutLink	logout-link	เข้าถึงลิงก์ออกจากระบบ
 
-  const storedAccessToken = sessionStorage.getItem("access_token");
-  if (accessTokenDisplayEl) {
-    if (storedAccessToken) {
-      accessTokenDisplayEl.textContent =
-        storedAccessToken.length > 36
-          ? `${storedAccessToken.slice(0, 36)}…`
-          : storedAccessToken;
-      accessTokenDisplayEl.title = storedAccessToken;
-    } else {
-      accessTokenDisplayEl.textContent = "ไม่พบใน sessionStorage";
-      if (copyAccessTokenBtn) copyAccessTokenBtn.disabled = true;
+  // ===== แสดงผลข้อมูลลูกค้าจาก GET /profile =====
+  interface ApiProfile {
+    id?: number | string;
+    co_prefix?: string;
+    co_fname?: string;
+    co_lname?: string;
+    co_email?: string;
+    co_tel?: string;
+    co_citizen_id?: string;
+    citizen_id_masked?: string;
+    citizen_verified?: boolean;
+    has_password?: boolean;
+    is_synced?: boolean;
+    google_linked?: boolean;
+    apple_linked?: boolean;
+    facebook_linked?: boolean;
+    line_linked?: boolean;
+    linked_providers?: string[];
+    pending_deletion?: boolean;
+  }
+
+  const profileStatusEl = document.getElementById("profile-api-status");
+  const profileBodyEl = document.getElementById("profile-api-body");
+  const profileGridEl = document.getElementById("profile-api-grid");
+  const profileBadgesEl = document.getElementById("profile-api-badges");
+
+  // [เพิ่มใหม่] ฟังก์ชันนำข้อมูลลูกค้าที่ได้จาก /api/profile มาวาดลงการ์ด (ID, ชื่อ, อีเมล, เบอร์โทร, เลขบัตร, สถานะบัญชี)
+  function renderProfileApiData(profile: ApiProfile): void {
+    if (!profileGridEl || !profileBadgesEl || !profileBodyEl) return;
+
+    const fullName = [profile.co_prefix, profile.co_fname, profile.co_lname]
+      .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+      .join(" ");
+
+    const rows: { label: string; value: string }[] = [
+      { label: "รหัสผู้ใช้ (ID)", value: String(profile.id ?? "-") },
+      { label: "ชื่อ-นามสกุล", value: fullName || "-" },
+      { label: "อีเมล", value: profile.co_email || "-" },
+      { label: "เบอร์โทรศัพท์", value: profile.co_tel || "-" },
+      {
+        label: "เลขบัตรประชาชน",
+        value: profile.citizen_id_masked || profile.co_citizen_id || "-",
+      },
+    ];
+
+    profileGridEl.innerHTML = "";
+    for (const row of rows) {
+      const item = document.createElement("div");
+      item.className = "profile-api-item";
+      const dt = document.createElement("dt");
+      dt.textContent = row.label;
+      const dd = document.createElement("dd");
+      dd.textContent = row.value;
+      item.append(dt, dd);
+      profileGridEl.appendChild(item);
+    }
+
+    const providers: string[] = [];
+    if (profile.google_linked) providers.push("Google");
+    if (profile.apple_linked) providers.push("Apple");
+    if (profile.facebook_linked) providers.push("Facebook");
+    if (profile.line_linked) providers.push("LINE");
+
+    const badges: { text: string; ok: boolean }[] = [
+      {
+        text: profile.citizen_verified
+          ? "ยืนยันบัตรประชาชนแล้ว"
+          : "ยังไม่ยืนยันบัตรประชาชน",
+        ok: Boolean(profile.citizen_verified),
+      },
+      {
+        text: profile.has_password ? "ตั้งรหัสผ่านแล้ว" : "ยังไม่มีรหัสผ่าน",
+        ok: Boolean(profile.has_password),
+      },
+      {
+        text: profile.is_synced ? "ซิงค์ข้อมูลแล้ว" : "ยังไม่ซิงค์",
+        ok: Boolean(profile.is_synced),
+      },
+      {
+        text:
+          providers.length > 0
+            ? `เชื่อมต่อ: ${providers.join(", ")}`
+            : "ยังไม่เชื่อมต่อโซเชียล",
+        ok: providers.length > 0,
+      },
+    ];
+
+    if (profile.pending_deletion) {
+      badges.push({ text: "รอการลบบัญชี", ok: false });
+    }
+
+    profileBadgesEl.innerHTML = "";
+    for (const badge of badges) {
+      const span = document.createElement("span");
+      span.className = badge.ok
+        ? "profile-status-pill is-ok"
+        : "profile-status-pill";
+      span.textContent = badge.text;
+      profileBadgesEl.appendChild(span);
+    }
+
+    profileBodyEl.removeAttribute("hidden");
+    profileStatusEl?.setAttribute("hidden", "");
+  }
+
+  // [เพิ่มใหม่] ฟังก์ชันอ่าน access_token จาก sessionStorage แล้วเรียก GET /api/profile เพื่อดึงข้อมูลลูกค้าล่าสุด
+  async function loadProfileFromApi(): Promise<void> {
+    const token = sessionStorage.getItem("access_token");
+    const tokenType = sessionStorage.getItem("token_type") || "Bearer";
+
+    if (!token) {
+      if (profileStatusEl) {
+        profileStatusEl.textContent =
+          "ไม่พบ Access Token ใน sessionStorage กรุณาเข้าสู่ระบบใหม่";
+        profileStatusEl.removeAttribute("hidden");
+      }
+      return;
+    }
+
+    try {
+      // ส่ง Bearer token ไปที่ /api/profile (ฝั่งเซิร์ฟเวอร์จะยิงต่อไปที่ http://192.168.0.170:8600/profile)
+      const res = await fetch("/api/profile", {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          Authorization: `${tokenType} ${token}`,
+          "Cache-Control": "no-cache",
+        },
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok || !data?.profile) {
+        if (profileStatusEl && profileBodyEl?.hasAttribute("hidden")) {
+          profileStatusEl.textContent =
+            data?.error ?? "ไม่สามารถดึงข้อมูลโปรไฟล์ได้";
+          profileStatusEl.removeAttribute("hidden");
+        }
+        return;
+      }
+
+      // เก็บข้อมูลลูกค้าล่าสุดลง sessionStorage และอัปเดตหน้าจอ
+      sessionStorage.setItem("user_profile", JSON.stringify(data.profile));
+      renderProfileApiData(data.profile as ApiProfile);
+    } catch {
+      if (profileStatusEl && profileBodyEl?.hasAttribute("hidden")) {
+        profileStatusEl.textContent = "เกิดข้อผิดพลาดในการเชื่อมต่อ API /profile";
+        profileStatusEl.removeAttribute("hidden");
+      }
     }
   }
 
-  function bindCopyButton(
-    btn: HTMLButtonElement | null,
-    getValue: () => string,
-  ): void {
-    btn?.addEventListener("click", async () => {
-      const val = getValue();
-      if (!val) return;
-      try {
-        await navigator.clipboard.writeText(val);
-        btn.textContent = "คัดลอกแล้ว";
-        btn.classList.add("is-copied");
-        window.setTimeout(() => {
-          btn.textContent = "คัดลอก";
-          btn.classList.remove("is-copied");
-        }, 1600);
-      } catch {
-        btn.textContent = "ไม่สำเร็จ";
-        window.setTimeout(() => {
-          btn.textContent = "คัดลอก";
-        }, 1600);
+  // [เพิ่มใหม่] แสดงข้อมูลลูกค้าจาก sessionStorage ทันที (ที่ดึงไว้หลัง login สำเร็จ) แล้วเรียก /api/profile อัปเดตให้อัตโนมัติ
+  try {
+    const cachedProfileRaw = sessionStorage.getItem("user_profile");
+    if (cachedProfileRaw) {
+      const cachedProfile = JSON.parse(cachedProfileRaw) as ApiProfile;
+      if (cachedProfile && typeof cachedProfile === "object") {
+        renderProfileApiData(cachedProfile);
       }
-    });
+    }
+  } catch {
+    // ignore invalid cache
   }
-
-  bindCopyButton(copyAccessTokenBtn, () => storedAccessToken ?? "");
-  bindCopyButton(
-    copyBase64Btn,
-    () =>
-      sessionStorage.getItem("apiKeyBase64") ||
-      ratesSection?.dataset.apiKeyBase64 ||
-      base64DisplayEl?.textContent?.trim() ||
-      "",
-  );
+  void loadProfileFromApi();
 
   const toggleViewBtn = document.getElementById("toggle-view-btn");
   let isGridView = false;
@@ -343,6 +431,7 @@ const showUsernameSeparately =
   let lastProjectedHits: ProjectedBarHit[] = [];
   let animationFrameId = 0;
 
+  // แปลงตัวเลขอัตราแลกเปลี่ยนให้สั้นกระชับสำหรับแสดงบนยอดแท่งกราฟ 3D (เช่น 21900 -> 21.9K)
   function formatCompactRate(value: number): string {
     if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
     if (value >= 100) return value.toFixed(0);
@@ -350,6 +439,7 @@ const showUsernameSeparately =
     return value.toFixed(2);
   }
 
+  // คำนวณความสูงเป้าหมายของแต่ละแท่ง 3D ตามโหมดสเกลที่เลือก (Log หรือสเกลจริง Linear)
   function computeTargetHeights(): void {
     if (chartBars.length === 0) return;
     const transformed = chartBars.map((b) =>
@@ -362,6 +452,7 @@ const showUsernameSeparately =
     });
   }
 
+  // แปลงพิกัด 3 มิติ (x, y, z) โดยหมุนตามมุมกล้อง (yaw, pitch) แล้วฉายแบบ Perspective ลงบนหน้าจอ 2D
   function projectPoint(
     p: Vec3,
     width: number,
@@ -391,6 +482,7 @@ const showUsernameSeparately =
     };
   }
 
+  // ตรวจสอบว่าตำแหน่งเมาส์ (px, py) อยู่ภายในรูปหลายเหลี่ยมของหน้าแท่ง 3D หรือไม่ (ใช้สำหรับตรวจ Hover)
   function pointInPolygon(
     px: number,
     py: number,
@@ -410,6 +502,7 @@ const showUsernameSeparately =
     return inside;
   }
 
+  // ปรับขนาดความละเอียดของ Canvas ให้คมชัดตามขนาดกล่องและค่า devicePixelRatio (Retina/HiDPI)
   function resizeChartCanvas(): { width: number; height: number } {
     if (!chartCanvas) return { width: 480, height: 320 };
     const rect = chartCanvas.getBoundingClientRect();
@@ -427,6 +520,7 @@ const showUsernameSeparately =
     return { width, height };
   }
 
+  // วาดฉากกราฟ 3 มิติทั้งหมดทีละเฟรม: พื้นตาราง, เรียงลำดับแท่งจากไกลมาใกล้, วาด 5 ด้านพร้อมแสงเงา และป้ายข้อความ
   function draw3DChart(): void {
     if (!chartCanvas || chartBars.length === 0) return;
     const ctx = chartCanvas.getContext("2d");
@@ -608,6 +702,7 @@ const showUsernameSeparately =
     ctx.restore();
   }
 
+  // ลูปแอนิเมชัน (requestAnimationFrame): ค่อยๆ ขยับความสูงแท่งให้ลื่นไหลและหมุนมุมกล้องอัตโนมัติ
   function animate3DChart(): void {
     let needsMoreAnimation = false;
 
@@ -635,12 +730,14 @@ const showUsernameSeparately =
     }
   }
 
+  // สตาร์ทลูปแอนิเมชันเฉพาะตอนที่ยังไม่ได้ทำงานอยู่ เพื่อไม่ให้เกิดลูปซ้อนกัน
   function ensureAnimationLoop(): void {
     if (!animationFrameId && chartBars.length > 0) {
       animationFrameId = window.requestAnimationFrame(animate3DChart);
     }
   }
 
+  // เริ่มต้นสร้างข้อมูลแท่ง 3D จากผลลัพธ์อัตราแลกเปลี่ยนที่โหลดได้ แล้วเปิดแสดงกล่องกราฟ
   function init3DChart(entries: [string, number][]): void {
     chartBars = entries.map(([currency, value], idx) => ({
       currency,
@@ -654,6 +751,7 @@ const showUsernameSeparately =
     ensureAnimationLoop();
   }
 
+  // ตรวจจับว่าเมาส์ชี้โดนแท่งสกุลเงินไหน เพื่อไฮไลต์แท่งนั้นและแสดงกล่อง Tooltip ค่าอัตราแลกเปลี่ยนแบบละเอียด
   function updateHoverFromPointer(clientX: number, clientY: number): void {
     if (!chartCanvas || !chartTooltipEl) return;
     const rect = chartCanvas.getBoundingClientRect();
@@ -714,6 +812,7 @@ const showUsernameSeparately =
     updateHoverFromPointer(e.clientX, e.clientY);
   });
 
+  // จบการลากหมุนกราฟ ปล่อย Pointer Capture และให้แอนิเมชันทำงานต่อ
   const endDrag = (e: PointerEvent) => {
     if (!isDragging) return;
     isDragging = false;
@@ -761,6 +860,7 @@ const showUsernameSeparately =
     sessionStorage.removeItem("apiKeyBase64"); //removeItem คือ การลบmemory ที่ถูกเก็บไว้ใน stroageของบราวเซอร์
     sessionStorage.removeItem("access_token");
     sessionStorage.removeItem("token_type");
+    sessionStorage.removeItem("user_profile");
   }); // sessionStorage	พื้นที่จัดเก็บข้อมูลใน Browser
   //เมื่อผู้ใช้คลิกลิงก์ออกจากระบบ จะลบ API Key ที่เก็บอยู่ใน Session Storage
 
@@ -799,10 +899,6 @@ const showUsernameSeparately =
       sessionStorage.getItem("apiKeyBase64") || //เรียกออกมา
       ratesSection?.dataset.apiKeyBase64 ||
       "";
-
-    if (base64DisplayEl && base64Key) {
-      base64DisplayEl.textContent = base64Key; //ถ้าไม่ก็จะโชว์ออกมา base64DisplayElคือตัวแปลเรียกidออกมาใช้
-    } //textContentเป็น Property ของ JavaScript ที่ใช้เข้าถึงหรือกำหนดข้อความภายใน HTML Element โดยสามารถใช้สำหรับนำข้อความไปแสดงบนหน้าเว็บไซต์ หรือเปลี่ยนข้อความที่มีอยู่เดิม
 
     if (!base64Key) {
       //ตรวจสอบว่าไม่มีค่า API Key หรือไม่
@@ -1030,106 +1126,111 @@ const showUsernameSeparately =
     transform: translateY(-1px);
   }
 
-  .token-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+  .profile-api-section {
     margin-top: 14px;
-  }
-
-  .token-row {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px 12px;
+    padding: 12px;
     border-radius: 12px;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
   }
 
-  .token-label-group {
+  .profile-api-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    margin-bottom: 10px;
   }
 
-  .token-label {
-    font-size: 12px;
-    font-weight: 600;
-    color: #334155;
+  .profile-api-title-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
   }
 
-  .token-tag {
+  .profile-api-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .profile-api-endpoint {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 10.5px;
     font-weight: 600;
     padding: 1px 7px;
     border-radius: 999px;
-    color: #0369a1;
-    background: #e0f2fe;
-    border: 1px solid #bae6fd;
+    color: #047857;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
   }
 
-  .token-tag.is-alt {
-    color: #6d28d9;
-    background: #f5f3ff;
-    border-color: #ddd6fe;
+  .profile-api-status {
+    margin: 0;
+    font-size: 12.5px;
+    color: #64748b;
   }
 
-  .token-value-wrap {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  .profile-api-grid {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
-  #user-card code.token-code {
-    display: block;
-    flex: 1;
-    min-width: 0;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 12px;
-    color: #0f172a;
+  :global(.profile-api-item) {
+    padding: 8px 10px;
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 6px 10px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    border-radius: 9px;
+    min-width: 0;
   }
 
-  .token-copy-btn {
-    padding: 6px 10px;
-    border-radius: 8px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #334155;
-    font-size: 12px;
+  :global(.profile-api-item dt) {
+    font-size: 11px;
     font-weight: 600;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition:
-      background 0.15s,
-      color 0.15s,
-      border-color 0.15s;
+    color: #64748b;
+    margin: 0 0 2px;
   }
 
-  .token-copy-btn:hover:not(:disabled) {
-    background: #eef2ff;
-    border-color: #c7d2fe;
-    color: #4338ca;
+  :global(.profile-api-item dd) {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f172a;
+    word-break: break-word;
   }
 
-  .token-copy-btn.is-copied {
+  .profile-api-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  :global(.profile-status-pill) {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #475569;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+  }
+
+  :global(.profile-status-pill.is-ok) {
+    color: #047857;
     background: #ecfdf5;
     border-color: #a7f3d0;
-    color: #047857;
   }
 
-  .token-copy-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
+  @media screen and (max-width: 480px) {
+    .profile-api-grid {
+      grid-template-columns: 1fr;
+    }
   }
 
   #rates {

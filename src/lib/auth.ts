@@ -40,6 +40,7 @@ export type Session = {
   apiKeyBase64: string;
 };
 
+// สร้างรายชื่อผู้ใช้เริ่มต้น 2 บัญชี (admin, somchai) โดยเข้ารหัสรหัสผ่านด้วย bcrypt ทันที
 function createDefaultUsers(): StoredUserRecord[] {
   const now = new Date().toISOString();
   return [
@@ -64,6 +65,7 @@ function createDefaultUsers(): StoredUserRecord[] {
   ];
 }
 
+// บันทึกรายการผู้ใช้ทั้งหมดลงไฟล์ data/users.json (สร้างโฟลเดอร์ data ให้อัตโนมัติหากยังไม่มี)
 function saveUsersToFile(users: StoredUserRecord[]): void {
   if (!existsSync(DATA_DIR)) {
     mkdirSync(DATA_DIR, { recursive: true });
@@ -71,6 +73,7 @@ function saveUsersToFile(users: StoredUserRecord[]): void {
   writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), "utf-8");
 }
 
+// อ่านข้อมูลผู้ใช้จาก data/users.json หากยังไม่มีไฟล์หรือไฟล์เสียจะสร้างชุดผู้ใช้เริ่มต้นให้ใหม่
 function loadUsersFromFile(): StoredUserRecord[] {
   if (!existsSync(USERS_FILE)) {
     const defaults = createDefaultUsers();
@@ -100,11 +103,13 @@ function loadUsersFromFile(): StoredUserRecord[] {
   }
 }
 
+// ตัดฟิลด์ password ออกจากข้อมูลผู้ใช้ เพื่อความปลอดภัยก่อนส่งออกไปใช้งานทั่วไป
 function toPublic(u: StoredUserRecord): User {
   const { password, ...rest } = u;
   return rest;
 }
 
+// แปลงข้อมูลผู้ใช้โดยย้ายฟิลด์ password มาเป็นชื่อ passwordHash สำหรับแสดงค่า Hash บนหน้าจัดการผู้ใช้
 function toPublicWithHash(u: StoredUserRecord): UserWithHash {
   const { password, ...rest } = u;
   return {
@@ -113,10 +118,12 @@ function toPublicWithHash(u: StoredUserRecord): UserWithHash {
   };
 }
 
+// ดึงรายชื่อผู้ใช้ทั้งหมดจากไฟล์พร้อมค่า passwordHash
 export function listUsers(): UserWithHash[] {
   return loadUsersFromFile().map(toPublicWithHash);
 }
 
+// เพิ่มผู้ใช้ใหม่: ตรวจความถูกต้องของ username/password/email กันข้อมูลซ้ำ เข้ารหัส PW ด้วย bcrypt แล้วบันทึกลงไฟล์
 export async function createUserRecord(input: {
   username: string;
   password: string;
@@ -177,6 +184,7 @@ export async function createUserRecord(input: {
   return { ok: true, user: toPublicWithHash(newUser) };
 }
 
+// แก้ไขข้อมูลผู้ใช้ตาม id: ตรวจชื่อ/อีเมลซ้ำ และหากกรอกรหัสผ่านใหม่จะเข้ารหัส bcrypt ใหม่ให้ก่อนบันทึก
 export async function updateUserRecord(
   id: string,
   input: {
@@ -239,6 +247,7 @@ export async function updateUserRecord(
   return { ok: true, user: toPublicWithHash(target) };
 }
 
+// ลบผู้ใช้ตาม id ออกจากไฟล์ (ป้องกันไม่ให้ลบบัญชีที่กำลังล็อกอินใช้งานอยู่)
 export function deleteUserRecord(
   id: string,
   currentUsername?: string,
@@ -265,6 +274,7 @@ export function deleteUserRecord(
   return { ok: true, deleted: toPublic(target) };
 }
 
+// ตรวจสอบการล็อกอินกับไฟล์ users.json โดยค้นหาจาก username หรือ email แล้วเทียบ PW ด้วย bcrypt.compare
 export async function verifyUser(
   identifier: string,
   password: string,
@@ -283,11 +293,101 @@ export async function verifyUser(
   return isMatch ? toPublic(u) : null;
 }
 
-// [เพิ่มใหม่] ค่าคอนฟิกสำหรับยิง API ล็อกอินภายนอก (อ้างอิงจากคำสั่ง curl)
+// [เพิ่มใหม่] ค่าคอนฟิกสำหรับยิง API ล็อกอินและดึงข้อมูลโปรไฟล์ภายนอก (อ้างอิงจากคำสั่ง curl)
 const EXTERNAL_LOGIN_URL = "http://192.168.0.170:8600/auth/loginenvy";
+const EXTERNAL_PROFILE_URL = "http://192.168.0.170:8600/profile";
+const EXTERNAL_LOGIN_ORIGIN = "http://192.168.0.170:4321";
 const EXTERNAL_LOGIN_REFERER = "http://192.168.0.170:4321/";
 const EXTERNAL_LOGIN_USER_AGENT =
   "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36";
+
+export type ExternalProfileData = {
+  id: number | string;
+  co_prefix?: string;
+  co_fname?: string;
+  co_lname?: string;
+  co_email?: string;
+  co_tel?: string;
+  co_citizen_id?: string;
+  citizen_id_masked?: string;
+  citizen_verified?: boolean;
+  has_password?: boolean;
+  is_synced?: boolean;
+  google_linked?: boolean;
+  apple_linked?: boolean;
+  facebook_linked?: boolean;
+  line_linked?: boolean;
+  linked_providers?: string[];
+  pending_deletion?: boolean;
+  [key: string]: unknown;
+};
+
+export type ExternalProfileResult =
+  | { ok: true; profile: ExternalProfileData; message: string }
+  | { ok: false; status: number; error: string };
+
+// [เพิ่มใหม่] ฟังก์ชันนำ access_token ไปดึงข้อมูลโปรไฟล์จาก http://192.168.0.170:8600/profile
+export async function fetchExternalProfile(
+  accessToken: string,
+  tokenType = "Bearer",
+): Promise<ExternalProfileResult> {
+  //กำหนดว่าฟังก์ชันจะส่งผลลัพธ์กลับมาเป็น Promise ตามรูปแบบ Type
+  const cleanToken = accessToken.trim();
+  if (!cleanToken) {
+    return {
+      ok: false,
+      status: 401,
+      error: "ไม่พบ Access Token สำหรับดึงข้อมูลโปรไฟล์",
+    };
+  }
+
+  const authHeader = cleanToken.toLowerCase().startsWith("bearer ") //แปลงข้อความเป็นตัวพิมพ์เล็ก เพื่อให้ตรวจสอบได้โดยไม่สนใจตัวพิมพ์ใหญ่หรือเล็ก / ตรวจสอบข้อความขึ้นต้นด้วย beare
+    ? cleanToken //? cleanToken ถ้ามี Bearer อยู่แล้ว ให้ใช้ Token เดิม
+    : `${tokenType} ${cleanToken}`; //ถ้ายังไม่มี Bearer ให้เพิ่มประเภท Token เข้าไปด้านหน้า
+
+  try {
+    const response = await fetch(EXTERNAL_PROFILE_URL, {
+      //เรียก API Profile
+      method: "GET",
+      headers: {
+        Accept: "application/json", //แจ้ง API ว่าต้องการรับข้อมูลกลับมาในรูปแบบ JSON
+        "Accept-Language": "en-US,en;q=0.9,th-TH;q=0.8,th;q=0.7,en-GB;q=0.6",
+        Authorization: authHeader, //ส่ง Access Token ไปยืนยันตัวตนกับ API
+        "Cache-Control": "no-cache",
+        "Content-Type": "application/json",
+        Origin: EXTERNAL_LOGIN_ORIGIN, //ระบุ Origin หรือเว็บไซต์ต้นทางที่ส่ง Request มา
+        Pragma: "no-cache",
+        Referer: EXTERNAL_LOGIN_REFERER, //ระบุ URL ของหน้าที่เป็นต้นทางของ Request
+        "User-Agent": EXTERNAL_LOGIN_USER_AGENT,
+      },
+    });
+
+    const body = await response.json().catch(() => null);
+    if (!response.ok || body?.status !== true || !body?.data) {
+      return {
+        ok: false,
+        status: response.ok ? 401 : response.status,
+        error:
+          typeof body?.message === "string" && body.message
+            ? body.message
+            : "ไม่สามารถดึงข้อมูลโปรไฟล์ได้",
+      };
+    }
+
+    return {
+      ok: true,
+      profile: body.data as ExternalProfileData,
+      message: typeof body?.message === "string" ? body.message : "OK",
+    };
+  } catch (err) {
+    console.error("External profile API error:", err);
+    return {
+      ok: false,
+      status: 502,
+      error: "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ดึงข้อมูลโปรไฟล์ได้",
+    };
+  }
+}
 
 export type ExternalLoginSuccess = {
   ok: true;
@@ -400,6 +500,7 @@ export async function loginWithEnvyApi(
   }
 }
 
+// สร้างลายเซ็น HMAC-SHA256 ด้วย SECRET เพื่อป้องกันการปลอมแปลงค่า session cookie
 function sign(value: string) {
   return createHmac("sha256", SECRET).update(value).digest("base64url");
 }

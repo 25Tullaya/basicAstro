@@ -138,15 +138,35 @@ if (Astro.request.method === "POST") {
       }
 
       // [เพิ่มใหม่] บันทึก access_token (และ token_type) ลงใน sessionStorage
+      const tokenType = data.token_type || "Bearer";
       sessionStorage.setItem("access_token", data.access_token);
-      if (data.token_type) {
-        sessionStorage.setItem("token_type", data.token_type);
-      }
+      sessionStorage.setItem("token_type", tokenType);
       if (data.apiKeyBase64) {
         sessionStorage.setItem("apiKeyBase64", data.apiKeyBase64);
       }
 
-      //เมื่อล็อกอินสำเร็จ ให้ redirect ไปยังหน้าแดชบอร์ด (/dashboard)
+      // [เพิ่มใหม่] หลังล็อกอินสำเร็จ นำ access_token ไปดึงข้อมูลจาก /api/profile (proxy -> http://192.168.0.170:8600/profile)
+      try {
+        const profileRes = await fetch("/api/profile", {
+          method: "GET",
+          headers: {
+            Accept: "application/json",
+            Authorization: `${tokenType} ${data.access_token}`,
+            "Cache-Control": "no-cache",
+          },
+        });
+        const profileData = await profileRes.json().catch(() => null);
+        if (profileRes.ok && profileData?.ok && profileData?.profile) {
+          sessionStorage.setItem(
+            "user_profile",
+            JSON.stringify(profileData.profile),
+          );
+        }
+      } catch {
+        // หากดึงไม่ทันตอน login หน้าแดชบอร์ดจะเรียก /api/profile ให้อัตโนมัติอีกครั้ง
+      }
+
+      // เมื่อล็อกอินสำเร็จ ให้ redirect ไปยังหน้าแดชบอร์ด (/dashboard)
       window.location.href = "/dashboard";
     } catch {
       if (errorEl) {

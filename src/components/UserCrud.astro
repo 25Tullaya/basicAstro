@@ -221,6 +221,7 @@
   let searchQuery = "";
   let feedbackTimer: number | undefined;
 
+  // สร้างอักษรย่อ 2 ตัวแรกและเลือกสีพื้นหลังไล่เฉดของ Avatar ตามชื่อผู้ใช้ (ชื่อเดิมจะได้สีเดิมเสมอ)
   function getAvatarStyle(username: string): {
     initials: string;
     background: string;
@@ -237,6 +238,7 @@
     };
   }
 
+  // สลับเปิด-ปิดฟอร์มเพิ่มผู้ใช้ใหม่ และรีเซ็ตค่าในช่องกรอกทุกครั้งเมื่อปิดฟอร์ม
   function setAddFormVisible(visible: boolean): void {
     if (!addForm) return;
     if (visible) {
@@ -256,6 +258,7 @@
     }
   }
 
+  // แสดงแถบข้อความแจ้งเตือน (สำเร็จ/ผิดพลาด) แล้วซ่อนอัตโนมัติหลังผ่านไป 3.5 วินาที
   function showFeedback(message: string, isError = false): void {
     if (!feedbackEl) return;
     feedbackEl.textContent = message;
@@ -267,7 +270,7 @@
     }, 3500);
   }
 
-  // Read: โหลดรายชื่อผู้ใช้จาก Server (/api/users)
+  // Read: ดึงรายชื่อผู้ใช้ทั้งหมดจาก GET /api/users มาเก็บใน usersCache แล้ววาดลงหน้าจอ
   async function loadUsers(): Promise<void> {
     try {
       const res = await fetch("/api/users");
@@ -284,7 +287,7 @@
     }
   }
 
-  // Create: เพิ่มผู้ใช้ใหม่พร้อมเข้ารหัสรหัสผ่านด้วย bcrypt ฝั่งเซิร์ฟเวอร์
+  // Create: ตรวจค่าที่กรอกแล้วส่ง POST /api/users เพื่อสร้างผู้ใช้ใหม่พร้อมเข้ารหัส bcrypt ฝั่งเซิร์ฟเวอร์
   async function createUser(
     username: string,
     password: string,
@@ -329,7 +332,7 @@
     }
   }
 
-  // Update: แก้ไขชื่อผู้ใช้ / อีเมล / รหัสผ่าน
+  // Update: ส่ง PUT /api/users เพื่อแก้ไขชื่อผู้ใช้ อีเมล และเปลี่ยนรหัสผ่าน (เฉพาะเมื่อกรอกรหัสผ่านใหม่)
   async function updateUser(
     id: string,
     username: string,
@@ -376,7 +379,7 @@
     }
   }
 
-  // Delete: ลบผู้ใช้ตาม id
+  // Delete: ถามยืนยันก่อนส่ง DELETE /api/users?id=... เพื่อลบผู้ใช้แล้วโหลดรายการใหม่
   async function deleteUser(user: ApiUser): Promise<void> {
     if (!window.confirm(`ยืนยันการลบบัญชี "${user.username}" หรือไม่?`)) {
       return;
@@ -403,7 +406,7 @@
     }
   }
 
-  // แสดงผลรายการผู้ใช้ทั้งหมดบนหน้าจอ
+  // กรองรายชื่อตามคำค้นหาแล้วสร้าง DOM การ์ดผู้ใช้แต่ละรายการ (ทั้งโหมดแสดงผลปกติและโหมดแก้ไขในแถว)
   function renderUsers(): void {
     const allUsers = usersCache;
     const q = searchQuery.trim().toLowerCase();

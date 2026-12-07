@@ -70,6 +70,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   );
 };
 
+// แก้ไขข้อมูลผู้ใช้ตาม id (ชื่อผู้ใช้ อีเมล หรือเปลี่ยนรหัสผ่านพร้อมเข้ารหัส bcrypt ใหม่)
 export const PUT: APIRoute = async ({ request, cookies }) => {
   const session = readSession(cookies.get("session")?.value);
   if (!session) {
@@ -101,6 +102,7 @@ export const PUT: APIRoute = async ({ request, cookies }) => {
   return jsonResponse({ ok: true, user: result.user }, 200);
 };
 
+// ลบผู้ใช้ตาม id ที่ส่งมาทาง query (?id=...) หรือ JSON body โดยห้ามลบบัญชีที่กำลังล็อกอินอยู่
 export const DELETE: APIRoute = async ({ request, cookies, url }) => {
   const session = readSession(cookies.get("session")?.value);
   if (!session) {

@@ -6,6 +6,7 @@ import {
   loginWithEnvyApi,
 } from "../../lib/auth";
 
+// รับข้อมูลล็อกอินจากหน้าเว็บ (JSON หรือ FormData) แล้วยิงตรวจสอบกับ API loginenvy พร้อมสร้าง session cookie และคืน access_token
 export const POST: APIRoute = async ({ request, cookies }) => {
   // เปลี่ยนตัวแปรรับค่าเป็น coEmailOrTel, coPassword และเพิ่ม cfTurnstileToken
   let coEmailOrTel = "";
