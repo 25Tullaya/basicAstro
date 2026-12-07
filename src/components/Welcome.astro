@@ -154,38 +154,43 @@ const showUsernameSeparately =
           เปลี่ยนรูปแบบ
         </button>
 
-        <!-- กราฟอัตราแลกเปลี่ยนแบบ 3D -->
-        <div id="rates-chart-wrap" class="chart-3d-card" hidden>
-          <div class="chart-3d-header">
-            <div class="chart-3d-title-group">
-              <h3>กราฟอัตราแลกเปลี่ยน 3D</h3>
-              <span class="chart-3d-hint">ลากเพื่อหมุน 360° • ชี้ที่แท่งเพื่อดูค่า</span>
-            </div>
-            <div class="chart-3d-controls">
-              <button id="toggle-scale-btn" type="button" class="chart-btn">
-                สเกล: Log
-              </button>
-              <button id="toggle-rotate-btn" type="button" class="chart-btn is-active">
-                หมุนอัตโนมัติ
-              </button>
-              <button id="reset-view-btn" type="button" class="chart-btn">
-                รีเซ็ตมุม
-              </button>
-            </div>
+        <!-- จัดวางแบบ 2 คอลัมน์: ซ้าย = รายการค่าเงิน, ขวา = กราฟ 3D -->
+        <div class="rates-layout">
+          <div class="rates-list-col">
+            <ul id="rates-list" hidden></ul>
+            <!-- สร้างรายการสำหรับแสดงอัตราแลกเปลี่ยนแต่ละสกุลเงิน -->
+            <!-- JavaScript จะสร้างรายการ <li> และเพิ่มเข้ามาภายใน <ul> -->
+            <!-- hidden ใช้ซ่อนรายการไว้ก่อน จนกว่าจะโหลดข้อมูลสำเร็จ -->
+            <small id="rates-updated" hidden></small>
+            <!-- สร้างพื้นที่สำหรับแสดงวันที่และเวลาอัปเดตข้อมูลล่าสุด -->
+            <!-- hidden ใช้ซ่อนส่วนนี้ไว้ก่อน จนกว่าจะมีข้อมูลวันที่อัปเดต -->
           </div>
-          <div class="chart-3d-stage">
-            <canvas id="rates-3d-canvas" aria-label="กราฟแท่ง 3 มิติแสดงอัตราแลกเปลี่ยนต่อ 1 USD"></canvas>
-            <div id="rates-3d-tooltip" class="chart-3d-tooltip" hidden></div>
+
+          <!-- กราฟอัตราแลกเปลี่ยนแบบ 3D (อยู่ด้านขวาของค่าเงิน) -->
+          <div id="rates-chart-wrap" class="chart-3d-card" hidden>
+            <div class="chart-3d-header">
+              <div class="chart-3d-title-group">
+                <h3>กราฟอัตราแลกเปลี่ยน 3D</h3>
+                <span class="chart-3d-hint">ลากเพื่อหมุน 360° • ชี้ที่แท่งเพื่อดูค่า</span>
+              </div>
+              <div class="chart-3d-controls">
+                <button id="toggle-scale-btn" type="button" class="chart-btn">
+                  สเกล: Log
+                </button>
+                <button id="toggle-rotate-btn" type="button" class="chart-btn is-active">
+                  หมุนอัตโนมัติ
+                </button>
+                <button id="reset-view-btn" type="button" class="chart-btn">
+                  รีเซ็ตมุม
+                </button>
+              </div>
+            </div>
+            <div class="chart-3d-stage">
+              <canvas id="rates-3d-canvas" aria-label="กราฟแท่ง 3 มิติแสดงอัตราแลกเปลี่ยนต่อ 1 USD"></canvas>
+              <div id="rates-3d-tooltip" class="chart-3d-tooltip" hidden></div>
+            </div>
           </div>
         </div>
-
-        <ul id="rates-list" hidden></ul>
-        <!-- สร้างรายการสำหรับแสดงอัตราแลกเปลี่ยนแต่ละสกุลเงิน -->
-        <!-- JavaScript จะสร้างรายการ <li> และเพิ่มเข้ามาภายใน <ul> -->
-        <!-- hidden ใช้ซ่อนรายการไว้ก่อน จนกว่าจะโหลดข้อมูลสำเร็จ -->
-        <small id="rates-updated" hidden></small>
-        <!-- สร้างพื้นที่สำหรับแสดงวันที่และเวลาอัปเดตข้อมูลล่าสุด -->
-        <!-- hidden ใช้ซ่อนส่วนนี้ไว้ก่อน จนกว่าจะมีข้อมูลวันที่อัปเดต -->
       </section>
     </section>
   </main>
@@ -1130,8 +1135,22 @@ const showUsernameSeparately =
   #rates {
     margin: 24px auto 0;
     width: 100%;
-    max-width: 520px;
+    max-width: 980px;
     box-sizing: border-box;
+  }
+
+  .rates-layout {
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) minmax(380px, 1.35fr);
+    gap: 20px;
+    align-items: start;
+    width: 100%;
+    margin-top: 4px;
+  }
+
+  .rates-list-col {
+    min-width: 0;
+    width: 100%;
   }
 
   #rates h2 {
@@ -1216,7 +1235,7 @@ const showUsernameSeparately =
     justify-content: center;
     padding: 24px 16px;
     width: 100%;
-    max-width: 600px;
+    max-width: 1080px;
     box-sizing: border-box;
     text-align: center;
   }
@@ -1289,7 +1308,7 @@ const showUsernameSeparately =
   }
 
   .chart-3d-card {
-    margin: 0 0 16px;
+    margin: 0;
     padding: 14px;
     border-radius: 14px;
     background: linear-gradient(145deg, #0f172a 0%, #1e1b4b 100%);
@@ -1297,6 +1316,9 @@ const showUsernameSeparately =
     box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
     border: 1px solid rgba(148, 163, 184, 0.22);
     text-align: left;
+    position: sticky;
+    top: 20px;
+    min-width: 0;
   }
 
   .chart-3d-header {
@@ -1352,7 +1374,7 @@ const showUsernameSeparately =
   .chart-3d-stage {
     position: relative;
     width: 100%;
-    height: 320px;
+    height: 360px;
     border-radius: 10px;
     background: radial-gradient(
       circle at 50% 35%,
@@ -1414,6 +1436,20 @@ const showUsernameSeparately =
   @media screen and (max-height: 368px) {
     #news {
       display: none;
+    }
+  }
+
+  @media screen and (max-width: 860px) {
+    .rates-layout {
+      grid-template-columns: 1fr;
+    }
+
+    .chart-3d-card {
+      position: static;
+    }
+
+    .chart-3d-stage {
+      height: 320px;
     }
   }
 

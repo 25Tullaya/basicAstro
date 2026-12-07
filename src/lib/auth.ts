@@ -359,11 +359,7 @@ export async function loginWithEnvyApi(
       body?.data?.user && typeof body.data.user === "object"
         ? (body.data.user as Record<string, unknown>)
         : {};
-    const fullName = [
-      rawUser.co_prefix,
-      rawUser.co_fname,
-      rawUser.co_lname,
-    ]
+    const fullName = [rawUser.co_prefix, rawUser.co_fname, rawUser.co_lname]
       .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
       .join(" ")
       .trim();
@@ -408,7 +404,7 @@ function sign(value: string) {
   return createHmac("sha256", SECRET).update(value).digest("base64url");
 }
 
-// [แก้ไข] รองรับการเก็บ object User ลงใน session token เพื่อใช้กับผู้ใช้ที่ล็อกอินจาก API ภายนอกได้
+// รองรับการเก็บ object User ลงใน session token เพื่อใช้กับผู้ใช้ที่ล็อกอินจาก API ภายนอกได้
 export function createSession(userOrUsername: string | User) {
   const payloadData =
     typeof userOrUsername === "string"
@@ -425,7 +421,7 @@ export function createSession(userOrUsername: string | User) {
   return `${payload}.${sign(payload)}`;
 }
 
-// [แก้ไข] อ่านข้อมูล user จาก session token โดยตรงก่อน (สำหรับ API ภายนอก) ถ้าไม่มีจึงค่อยค้นหาใน users.json
+// อ่านข้อมูล user จาก session token โดยตรงก่อน (สำหรับ API ภายนอก) ถ้าไม่มีจึงค่อยค้นหาใน users.json
 export function readSession(token?: string): Session | null {
   if (!token) return null;
   const [payload, sig] = token.split(".");

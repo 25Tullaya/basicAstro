@@ -12,34 +12,37 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   let coPassword = "";
   let cfTurnstileToken = "";
 
-  const contentType = request.headers.get("content-type") ?? "";
+  const contentType = request.headers.get("content-type") ?? ""; //อ่าน Header ของคำขอ / ?? "" ถ้าไม่มีค่า จะกำหนดให้เป็นข้อความว่าง
   if (contentType.includes("application/json")) {
     const body = await request.json().catch(() => ({}));
     coEmailOrTel = String(
       body?.co_email_or_tel ?? body?.username ?? body?.email ?? "",
     ).trim();
     coPassword = String(
+      //รับรหัสผ่านจากชื่อฟิลด์ที่กำหนดไว้ โดยลองตรวจสอบตามลำดับ
       body?.co_password ?? body?.userPW ?? body?.password ?? "",
     );
-    cfTurnstileToken = String(body?.cf_turnstile_token ?? "");
+    cfTurnstileToken = String(body?.cf_turnstile_token ?? ""); //รับ Token จาก Cloudflare Turnstile
   } else {
-    const form = await request.formData();
+    const form = await request.formData(); //ถ้าข้อมูลไม่ได้ส่งมาเป็น JSON จะอ่านข้อมูลด้วย request.formData() แทน
     coEmailOrTel = String(
+      //รับอีเมลหรือเบอร์โทรศัพท์จาก FormData โดยใช้ form.get() เพื่อดึงค่าจากชื่อฟิลด์
       form.get("co_email_or_tel") ??
         form.get("username") ??
         form.get("email") ??
         "",
     ).trim();
     coPassword = String(
+      //รับรหัสผ่านจาก FormData
       form.get("co_password") ??
         form.get("userPW") ??
         form.get("password") ??
         "",
     );
-    cfTurnstileToken = String(form.get("cf_turnstile_token") ?? "");
+    cfTurnstileToken = String(form.get("cf_turnstile_token") ?? ""); //รับ Token จาก Cloudflare Turnstile
   }
 
-  //เรียก loginWithEnvyApi แทนการเช็คกับไฟล์ users.json เดิม
+  //เรียก loginWithEnvyApi แทนการเช็คกับไฟล์ users.json เดิม เรียก API ภายนอกเพื่อตรวจสอบ Login
   const result = await loginWithEnvyApi(
     coEmailOrTel,
     coPassword,
@@ -76,7 +79,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       access_token: result.access_token,
       token_type: result.token_type,
       user: result.user,
-      rawUser: result.rawUser,
+      rawUser: result.rawUser, //ข้อมูลดิบที่ได้จากapi
       apiKeyBase64: API_KEY_BASE64,
     }),
     {
