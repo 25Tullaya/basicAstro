@@ -35,8 +35,9 @@ export const GET: APIRoute = ({ cookies }) => {
 
 export const POST: APIRoute = async ({ request, cookies }) => {
   //เพิ่มข้อมูลผู้ใช้
-  const session = readSession(cookies.get("session")?.value);
+  const session = readSession(cookies.get("session")?.value); //cookies ใช้ตรวจสอบ Session
   if (!session) {
+    //ตรวจสอบว่าผู้ใช้เข้าสู่ระบบแล้วหรือไม่ หากยังไม่ได้เข้าสู่ระบบจะส่งสถานะ 401 กลับไป
     return jsonResponse({ ok: false, error: "กรุณาเข้าสู่ระบบก่อน" }, 401);
   }
 

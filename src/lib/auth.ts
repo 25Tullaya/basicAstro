@@ -283,17 +283,149 @@ export async function verifyUser(
   return isMatch ? toPublic(u) : null;
 }
 
+// [เพิ่มใหม่] ค่าคอนฟิกสำหรับยิง API ล็อกอินภายนอก (อ้างอิงจากคำสั่ง curl)
+const EXTERNAL_LOGIN_URL = "http://192.168.0.170:8600/auth/loginenvy";
+const EXTERNAL_LOGIN_REFERER = "http://192.168.0.170:4321/";
+const EXTERNAL_LOGIN_USER_AGENT =
+  "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36";
+
+export type ExternalLoginSuccess = {
+  ok: true;
+  access_token: string;
+  token_type: string;
+  user: User;
+  rawUser: Record<string, unknown>;
+  message: string;
+};
+
+export type ExternalLoginResult =
+  | ExternalLoginSuccess
+  | { ok: false; status: number; error: string };
+
+// [เพิ่มใหม่] ฟังก์ชันเรียกใช้ API http://192.168.0.170:8600/auth/loginenvy
+export async function loginWithEnvyApi(
+  coEmailOrTel: string,
+  coPassword: string,
+  cfTurnstileToken = "",
+): Promise<ExternalLoginResult> {
+  const emailOrTel = coEmailOrTel.trim();
+  if (!emailOrTel || !coPassword) {
+    return {
+      ok: false,
+      status: 400,
+      error: "กรุณากรอกอีเมล/เบอร์โทร และรหัสผ่าน",
+    };
+  }
+
+  try {
+    // ส่ง POST request พร้อม Header และ JSON Body ตามรูปแบบ curl ที่กำหนด
+    const response = await fetch(EXTERNAL_LOGIN_URL, {
+      method: "POST",
+      headers: {
+        Authorization: "",
+        Referer: EXTERNAL_LOGIN_REFERER,
+        "User-Agent": EXTERNAL_LOGIN_USER_AGENT,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        co_email_or_tel: emailOrTel,
+        co_password: coPassword,
+        cf_turnstile_token: cfTurnstileToken,
+      }),
+    });
+
+    const body = await response.json().catch(() => null);
+    // ดึง access_token จาก response (โครงสร้าง: data.access_token)
+    const accessToken =
+      typeof body?.data?.access_token === "string"
+        ? body.data.access_token
+        : "";
+
+    // API นี้คืน HTTP 200 แม้รหัสผ่านผิด จึงต้องเช็ค body.status === true และต้องมี access_token
+    if (!response.ok || body?.status !== true || !accessToken) {
+      return {
+        ok: false,
+        status: response.ok ? 401 : response.status,
+        error:
+          typeof body?.message === "string" && body.message
+            ? body.message
+            : "อีเมล/เบอร์โทร หรือรหัสผ่านไม่ถูกต้อง",
+      };
+    }
+
+    // แปลงข้อมูลผู้ใช้จาก data.user ของ API ให้เข้ากับโครงสร้าง User ของหน้าแดชบอร์ด
+    const rawUser =
+      body?.data?.user && typeof body.data.user === "object"
+        ? (body.data.user as Record<string, unknown>)
+        : {};
+    const fullName = [
+      rawUser.co_prefix,
+      rawUser.co_fname,
+      rawUser.co_lname,
+    ]
+      .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+      .join(" ")
+      .trim();
+
+    const email =
+      typeof rawUser.co_email === "string" && rawUser.co_email
+        ? rawUser.co_email
+        : emailOrTel;
+    const tel = typeof rawUser.co_tel === "string" ? rawUser.co_tel : "";
+
+    const user: User = {
+      id: String(rawUser.id ?? emailOrTel),
+      username: email || tel || emailOrTel,
+      name: fullName || email || emailOrTel,
+      email,
+      role: "User",
+      createdAt: new Date().toISOString(),
+    };
+
+    return {
+      ok: true,
+      access_token: accessToken,
+      token_type:
+        typeof body?.data?.token_type === "string"
+          ? body.data.token_type
+          : "Bearer",
+      user,
+      rawUser,
+      message: typeof body?.message === "string" ? body.message : "OK",
+    };
+  } catch (err) {
+    console.error("External login API error:", err);
+    return {
+      ok: false,
+      status: 502,
+      error: "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เข้าสู่ระบบได้",
+    };
+  }
+}
+
 function sign(value: string) {
   return createHmac("sha256", SECRET).update(value).digest("base64url");
 }
 
-export function createSession(username: string) {
-  const payload = Buffer.from(
-    JSON.stringify({ u: username, t: Date.now(), k: API_KEY_BASE64 }),
-  ).toString("base64url");
+// [แก้ไข] รองรับการเก็บ object User ลงใน session token เพื่อใช้กับผู้ใช้ที่ล็อกอินจาก API ภายนอกได้
+export function createSession(userOrUsername: string | User) {
+  const payloadData =
+    typeof userOrUsername === "string"
+      ? { u: userOrUsername, t: Date.now(), k: API_KEY_BASE64 }
+      : {
+          u: userOrUsername.username,
+          user: userOrUsername,
+          t: Date.now(),
+          k: API_KEY_BASE64,
+        };
+  const payload = Buffer.from(JSON.stringify(payloadData)).toString(
+    "base64url",
+  );
   return `${payload}.${sign(payload)}`;
 }
 
+// [แก้ไข] อ่านข้อมูล user จาก session token โดยตรงก่อน (สำหรับ API ภายนอก) ถ้าไม่มีจึงค่อยค้นหาใน users.json
 export function readSession(token?: string): Session | null {
   if (!token) return null;
   const [payload, sig] = token.split(".");
@@ -304,10 +436,21 @@ export function readSession(token?: string): Session | null {
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
 
   try {
-    const { u, t, k } = JSON.parse(
-      Buffer.from(payload, "base64url").toString(),
-    );
+    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString());
+    const { u, t, k, user: embeddedUser } = parsed;
     if (Date.now() - t > MAX_AGE_MS) return null;
+
+    if (
+      embeddedUser &&
+      typeof embeddedUser === "object" &&
+      typeof embeddedUser.username === "string"
+    ) {
+      return {
+        user: embeddedUser as User,
+        apiKeyBase64: typeof k === "string" && k ? k : API_KEY_BASE64,
+      };
+    }
+
     const users = loadUsersFromFile();
     const user = users.find((x) => x.username === u);
     if (!user) return null;

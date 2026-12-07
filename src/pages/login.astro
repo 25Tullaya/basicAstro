@@ -1,32 +1,44 @@
 ---
-import { verifyUser, createSession, readSession } from "../lib/auth";
-// verifyUser ใช้ตรวจสอบชื่อผู้ใช้และรหัสผ่าน / createSession ใช้สร้าง Session สำหรับผู้ใช้ / readSession ใช้อ่านและตรวจสอบ Session
+// เปลี่ยนมาใช้ loginWithEnvyApi แทน verifyUser เพื่อตรวจสอบผ่าน API ภายนอก (loginenvy)
+import { createSession, loginWithEnvyApi, readSession } from "../lib/auth";
+
+// ถ้ามี session อยู่แล้ว ให้ redirect ไปหน้า /dashboard (เดิมไป /)
 if (readSession(Astro.cookies.get("session")?.value)) {
-  // Astro.cookies.get("session") ใช้อ่าน Cookie ชื่อ session
-  return Astro.redirect("/");
+  return Astro.redirect("/dashboard");
 }
 
 let error = "";
 
+// กรณีส่งฟอร์มแบบ POST ปกติ (Fallback หาก JS ไม่ทำงาน)
 if (Astro.request.method === "POST") {
-  //Astro.request.method ใช้ตรวจสอบ Method ของ Request / POST คือ Method ที่ใช้ส่งข้อมูลไปยัง Server
-  const form = await Astro.request.formData(); //รับข้อมูลจาดฟอร์ม
-  const username = String(form.get("username") ?? "").trim(); //รับชื่อผู้ใช้ / form.get ดึงข้อมูลจากช่อง
-  const userPW = String(form.get("userPW") ?? form.get("password") ?? ""); //รับรหัสผ่าน
+  const form = await Astro.request.formData();
+  //รับฟิลด์ใหม่ตาม API: co_email_or_tel, co_password, cf_turnstile_token
+  const coEmailOrTel = String(
+    form.get("co_email_or_tel") ?? form.get("username") ?? "",
+  ).trim();
+  const coPassword = String(
+    form.get("co_password") ?? form.get("userPW") ?? form.get("password") ?? "",
+  );
+  const cfTurnstileToken = String(form.get("cf_turnstile_token") ?? "");
 
-  const user = await verifyUser(username, userPW); //ตรวจสอบ Username และ Password ด้วย bcrypt.compare
-  if (user) {
-    Astro.cookies.set("session", createSession(user.username), {
-      //กำหนดค่า Cookie / "session123" คือชื่อ Cookie / เรียกฟังก์ชันสร้าง Session โดยใช้ชื่อผู้ใช้ แก้แล้ว 555555555555555555555555
-      httpOnly: true, //ให้ Cookie เป็น HttpOnly ลดความเสี่ยงจากการขโมย Session ผ่าน JavaScript 555555555555555555555
-      sameSite: "lax", //อนุญาตการส่ง Cookie ข้ามเว็บไซต์ในบางกรณี
-      secure: import.meta.env.PROD, //กำหนดให้ Cookie ส่งผ่านการเชื่อมต่อแบบ HTTPS เท่านั้นเมื่อเว็บไซต์อยู่ในโหมด Production
-      path: "/", //Cookie สามารถใช้งานได้ทุกเส้นทางภายในเว็บไซต์ ต้องการให้ระบบตรวจสอบ Session ได้ทุกหน้า
-      maxAge: 60 * 60 * 8, //อายุการใช้งาน Cookie
+  //เรียกใช้ฟังก์ชันยิง API http://192.168.0.170:8600/auth/loginenvy
+  const result = await loginWithEnvyApi(
+    coEmailOrTel,
+    coPassword,
+    cfTurnstileToken,
+  );
+  if (result.ok) {
+    //สร้าง session cookie จากข้อมูลผู้ใช้ที่ได้จาก API แล้ว redirect ไป /dashboard
+    Astro.cookies.set("session", createSession(result.user), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: import.meta.env.PROD,
+      path: "/",
+      maxAge: 60 * 60 * 8,
     });
-    return Astro.redirect("/");
+    return Astro.redirect("/dashboard");
   }
-  error = "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง";
+  error = result.error;
 }
 ---
 
@@ -43,19 +55,30 @@ if (Astro.request.method === "POST") {
         <p id="login-error" class="error" hidden={!error}>
           {error}
         </p>
+        <!--เปลี่ยนชื่อช่องกรอกจาก username เป็น co_email_or_tel ให้ตรงกับ API -->
         <label>
-          Username (ชื่อผู้ใช้)
-          <input type="text" name="username" required autocomplete="username" />
+          อีเมลหรือเบอร์โทรศัพท์
+          <input
+            type="text"
+            name="co_email_or_tel"
+            placeholder="เช่น fhfh011@gmail.com หรือ 064xxxxxxx"
+            required
+            autocomplete="username"
+          />
         </label>
+        <!-- เปลี่ยนชื่อช่องกรอกจาก userPW เป็น co_password ให้ตรงกับ API -->
         <label>
-          userPW (รหัสผ่าน)
+          รหัสผ่าน
           <input
             type="password"
-            name="userPW"
+            name="co_password"
+            placeholder="กรอกรหัสผ่าน"
             required
             autocomplete="current-password"
           />
         </label>
+        <!-- [เพิ่มใหม่] ฟิลด์ cf_turnstile_token ค่าว่างตาม payload ของ API -->
+        <input type="hidden" name="cf_turnstile_token" value="" />
         <button id="login-btn" type="submit">
           เข้าสู่ระบบ
         </button>
@@ -64,60 +87,74 @@ if (Astro.request.method === "POST") {
   </body>
 </html>
 <script>
-  const form = document.getElementById("login-form") as HTMLFormElement | null; //getElementById()คำสั่งค้นหา HTMLจะค้นหาจาก ID ที่กำหนด
+  const form = document.getElementById("login-form") as HTMLFormElement | null;
   const errorEl = document.getElementById("login-error");
   const submitBtn = document.getElementById(
     "login-btn",
-  ) as HTMLButtonElement | null; //บอก TypeScript ว่าเป็น ปุ่ม
+  ) as HTMLButtonElement | null;
 
   form?.addEventListener("submit", async (e) => {
-    //form = แบบฟอร์มเข้าสู่ระบบ / ?. = ถ้ามี Form จึงทำงาน
-    e.preventDefault(); //preventDefault() = ป้องกันการทำงานปกติของ Form ที่จะส่งข้อมูลและโหลดหน้าใหม่
-    if (!form) return; //ถ้าไม่มี Form ให้หยุดทำงาน
+    e.preventDefault();
+    if (!form) return;
 
     const formData = new FormData(form);
-    const username = String(formData.get("username") ?? "").trim(); //ดึงข้อมูลจากช่องที่มี name="username"
-    const userPW = String(formData.get("userPW") ?? ""); //ดึงข้อมูลจากช่องที่มี name="userPW"
+    // ดึงค่า co_email_or_tel, co_password, cf_turnstile_token จากฟอร์ม
+    const co_email_or_tel = String(
+      formData.get("co_email_or_tel") ?? "",
+    ).trim();
+    const co_password = String(formData.get("co_password") ?? "");
+    const cf_turnstile_token = String(formData.get("cf_turnstile_token") ?? "");
 
     if (errorEl) {
-      //ตรวจสอบว่ามีพื้นที่แสดงข้อความแจ้งเตือนหรือไม่
       errorEl.textContent = "";
       errorEl.setAttribute("hidden", "");
     }
-    if (submitBtn) submitBtn.disabled = true; //ตรวจสอบว่ามีปุ่มเข้าสู่ระบบหรือไม่ / disabled = true = ปิดการใช้งานปุ่มชั่วคราว เพื่อป้องกันการกดซ้ำ
+    if (submitBtn) submitBtn.disabled = true;
 
     try {
-      //ตรวจสอบการเข้าสู่ระบบ
+      // ส่งข้อมูลไปที่ /api/login (ฝั่งเซิร์ฟเวอร์จะยิงต่อไปที่ http://192.168.0.170:8600/auth/loginenvy)
       const res = await fetch("/api/login", {
-        //ส่งคำสั่งไปยังAPI
         method: "POST",
-        headers: { "Content-Type": "application/json" }, //กำหนดรูปแบบข้อมูลที่ส่งไปให้เป็น JSON
-        body: JSON.stringify({ username, userPW }), //นำ Username และ Password มาแปลงเป็น JSON เพื่อส่งไปตรวจสอบ
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          co_email_or_tel,
+          co_password,
+          cf_turnstile_token,
+        }),
       });
 
-      const data = await res.json(); //เก็บข้อมูลที่ได้รับกลับมา / res.json() = แปลงข้อมูลที่ API ตอบกลับมาเป็น Object
-      if (!res.ok || !data.ok) {
-        //ตรวจสอบว่าการเข้าสู่ระบบผิดพลาดหรือไม่ /res.ok = ตรวจสอบว่า Server ตอบกลับสำเร็จหรือไม่ /data.ok = ตรวจสอบว่าการเข้าสู่ระบบสำเร็จหรือไม่
+      const data = await res.json();
+      // ตรวจสอบว่าล็อกอินสำเร็จและได้รับ access_token กลับมาหรือไม่
+      if (!res.ok || !data.ok || !data.access_token) {
         if (errorEl) {
-          errorEl.textContent = data.error ?? "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง";
+          errorEl.textContent =
+            data.error ?? data.message ?? "อีเมล/เบอร์โทร หรือรหัสผ่านไม่ถูกต้อง";
           errorEl.removeAttribute("hidden");
         }
         return;
       }
 
-      if (data.apiKeyBase64) {
-        sessionStorage.setItem("apiKeyBase64", data.apiKeyBase64); //setItem การบันทึกลงดาต้าเบส
+      // [เพิ่มใหม่] บันทึก access_token (และ token_type) ลงใน sessionStorage
+      sessionStorage.setItem("access_token", data.access_token);
+      if (data.token_type) {
+        sessionStorage.setItem("token_type", data.token_type);
       }
-      window.location.href = "/"; //สั่งให้ Browser เปลี่ยนไปยังหน้าแรกของเว็บไซต์ เมื่อเข้าสู่ระบบสำเร็จ
+      if (data.apiKeyBase64) {
+        sessionStorage.setItem("apiKeyBase64", data.apiKeyBase64);
+      }
+
+      //เมื่อล็อกอินสำเร็จ ให้ redirect ไปยังหน้าแดชบอร์ด (/dashboard)
+      window.location.href = "/dashboard";
     } catch {
-      //catch = ทำงานเมื่อเกิดข้อผิดพลาดในส่วน try
       if (errorEl) {
         errorEl.textContent = "เกิดข้อผิดพลาดในการเชื่อมต่อ";
-        errorEl.removeAttribute("hidden"); //ลบhiddenออก เพื่อแสดงข้อความ
+        errorEl.removeAttribute("hidden");
       }
     } finally {
-      //finally = ทำงานเป็นขั้นตอนสุดท้าย ไม่ว่าจะเข้าสู่ระบบสำเร็จหรือเกิดข้อผิดพลาด
-      if (submitBtn) submitBtn.disabled = false; //เปิดใช้งานปุ่มเข้าสู่ระบบอีกครั้ง
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 </script>

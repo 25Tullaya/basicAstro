@@ -1,36 +1,66 @@
 import type { APIRoute } from "astro";
-import { API_KEY_BASE64, createSession, verifyUser } from "../../lib/auth";
+//เปลี่ยนมา import loginWithEnvyApi แทน verifyUser เพื่อยิง API ล็อกอินภายนอก
+import {
+  API_KEY_BASE64,
+  createSession,
+  loginWithEnvyApi,
+} from "../../lib/auth";
 
 export const POST: APIRoute = async ({ request, cookies }) => {
-  let username = "";
-  let userPW = "";
+  // เปลี่ยนตัวแปรรับค่าเป็น coEmailOrTel, coPassword และเพิ่ม cfTurnstileToken
+  let coEmailOrTel = "";
+  let coPassword = "";
+  let cfTurnstileToken = "";
 
   const contentType = request.headers.get("content-type") ?? "";
   if (contentType.includes("application/json")) {
     const body = await request.json().catch(() => ({}));
-    username = String(body?.username ?? body?.email ?? "").trim();
-    userPW = String(body?.userPW ?? body?.password ?? "");
+    coEmailOrTel = String(
+      body?.co_email_or_tel ?? body?.username ?? body?.email ?? "",
+    ).trim();
+    coPassword = String(
+      body?.co_password ?? body?.userPW ?? body?.password ?? "",
+    );
+    cfTurnstileToken = String(body?.cf_turnstile_token ?? "");
   } else {
     const form = await request.formData();
-    username = String(form.get("username") ?? form.get("email") ?? "").trim();
-    userPW = String(form.get("userPW") ?? form.get("password") ?? "");
+    coEmailOrTel = String(
+      form.get("co_email_or_tel") ??
+        form.get("username") ??
+        form.get("email") ??
+        "",
+    ).trim();
+    coPassword = String(
+      form.get("co_password") ??
+        form.get("userPW") ??
+        form.get("password") ??
+        "",
+    );
+    cfTurnstileToken = String(form.get("cf_turnstile_token") ?? "");
   }
 
-  const user = await verifyUser(username, userPW);
-  if (!user) {
+  //เรียก loginWithEnvyApi แทนการเช็คกับไฟล์ users.json เดิม
+  const result = await loginWithEnvyApi(
+    coEmailOrTel,
+    coPassword,
+    cfTurnstileToken,
+  );
+
+  if (!result.ok) {
     return new Response(
       JSON.stringify({
         ok: false,
-        error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง",
+        error: result.error,
       }),
       {
-        status: 401,
+        status: result.status,
         headers: { "Content-Type": "application/json" },
       },
     );
   }
 
-  cookies.set("session", createSession(user.username), {
+  // บันทึกข้อมูลผู้ใช้จาก API ลงใน signed session cookie เพื่อให้หน้า /dashboard ใช้งานได้
+  cookies.set("session", createSession(result.user), {
     httpOnly: true,
     sameSite: "lax",
     secure: import.meta.env.PROD,
@@ -38,10 +68,15 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     maxAge: 60 * 60 * 8,
   });
 
+  // ส่ง access_token และ token_type กลับไปให้ฝั่งหน้า login เก็บลง sessionStorage
   return new Response(
     JSON.stringify({
       ok: true,
-      user,
+      message: result.message,
+      access_token: result.access_token,
+      token_type: result.token_type,
+      user: result.user,
+      rawUser: result.rawUser,
       apiKeyBase64: API_KEY_BASE64,
     }),
     {

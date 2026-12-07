@@ -1,0 +1,14 @@
+---
+import Welcome from '../components/Welcome.astro';
+import Layout from '../layouts/Layout.astro';
+import { readSession } from '../lib/auth';
+
+const session = readSession(Astro.cookies.get('session')?.value);
+if (!session) {
+	return Astro.redirect('/login');
+}
+---
+
+<Layout>
+	<Welcome user={session.user} apiKeyBase64={session.apiKeyBase64} />
+</Layout>

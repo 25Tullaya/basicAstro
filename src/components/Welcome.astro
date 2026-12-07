@@ -11,6 +11,24 @@ interface Props {
 } //interface Props ใช้กำหนดว่าหน้านี้ต้องรับข้อมูลอะไรบ้าง และแต่ละข้อมูลเป็นชนิดใด
 
 const { user, apiKeyBase64 } = Astro.props; //บรรทัดนี้เป็นการรับข้อมูลจาก Astro แล้วแยกข้อมูลออกมาเก็บในตัวแปร
+
+function getProfileInitials(name: string, fallback: string): string {
+  const cleaned = name
+    .replace(/^(นาย|นางสาว|นาง|ด\.ช\.|ด\.ญ\.|คุณ)\s*/u, "")
+    .trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (
+      Array.from(parts[0])[0] + Array.from(parts[1])[0]
+    ).toUpperCase();
+  }
+  const source = cleaned || fallback;
+  return Array.from(source).slice(0, 2).join("").toUpperCase() || "US";
+}
+
+const profileInitials = getProfileInitials(user.name, user.username);
+const showUsernameSeparately =
+  user.username.toLowerCase() !== user.email.toLowerCase();
 ---
 
 <div id="container">
@@ -34,24 +52,93 @@ const { user, apiKeyBase64 } = Astro.props; //บรรทัดนี้เป�
         directory in your project.
       </h1>
 
-      <section id="user-card">
-        <p>
-          <strong>{user.name}</strong>({user.username})
-        </p>
-        <p>
-          {user.email}· สิทธิ์: {user.role}
-        </p>
-        <p class="token-info">
-          <!-- กำหนด Class token-info เพื่อใช้ตกแต่งด้วย CSS -->
-          Base64 Token:
-          <span id="base64-display">{apiKeyBase64}</span>{" "}
-          <!-- แสดงค่า API Key ที่ถูกเข้ารหัสในรูปแบบ Base64 -->
-          <!-- กำหนด ID เพื่อให้ JavaScript สามารถเข้าถึง Element นี้ได้ -->
-        </p>
-        <a id="logout-link" href="/logout">
-          <!-- กำหนด ID เพื่อให้ JavaScript สามารถตรวจจับการคลิกได้ -->
-          ออกจากระบบ
-        </a>
+      <section id="user-card" aria-label="ข้อมูลผู้ใช้งานปัจจุบัน">
+        <div class="profile-header">
+          <div class="profile-identity">
+            <div class="profile-avatar" aria-hidden="true">
+              {profileInitials}
+              <span class="status-dot" title="ออนไลน์"></span>
+            </div>
+            <div class="profile-meta">
+              <div class="profile-name-row">
+                <strong class="profile-name">{user.name}</strong>
+                <span
+                  class:list={[
+                    "profile-role-badge",
+                    { "is-admin": user.role.toLowerCase() === "admin" },
+                  ]}
+                >
+                  สิทธิ์: {user.role}
+                </span>
+              </div>
+              <p class="profile-sub">
+                <span>{user.email}</span>
+                {
+                  showUsernameSeparately && (
+                    <span class="profile-username">@{user.username}</span>
+                  )
+                }
+              </p>
+            </div>
+          </div>
+
+          <a id="logout-link" href="/logout">
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+            ออกจากระบบ
+          </a>
+        </div>
+
+        <div class="token-grid">
+          <div class="token-row">
+            <div class="token-label-group">
+              <span class="token-label">Access Token</span>
+              <span class="token-tag">sessionStorage</span>
+            </div>
+            <div class="token-value-wrap">
+              <code id="access-token-display" class="token-code">-</code>
+              <button
+                id="copy-access-token-btn"
+                type="button"
+                class="token-copy-btn"
+                title="คัดลอก Access Token"
+              >
+                คัดลอก
+              </button>
+            </div>
+          </div>
+
+          <div class="token-row">
+            <div class="token-label-group">
+              <span class="token-label">Base64 Token</span>
+              <span class="token-tag is-alt">API Key</span>
+            </div>
+            <div class="token-value-wrap">
+              <code id="base64-display" class="token-code">{apiKeyBase64}</code>
+              <button
+                id="copy-base64-btn"
+                type="button"
+                class="token-copy-btn"
+                title="คัดลอก Base64 Token"
+              >
+                คัดลอก
+              </button>
+            </div>
+          </div>
+        </div>
       </section>
       <UserCrud />
       <section id="rates" data-api-key-base64={apiKeyBase64}>
@@ -66,6 +153,32 @@ const { user, apiKeyBase64 } = Astro.props; //บรรทัดนี้เป�
         <button id="toggle-view-btn" type="button">
           เปลี่ยนรูปแบบ
         </button>
+
+        <!-- กราฟอัตราแลกเปลี่ยนแบบ 3D -->
+        <div id="rates-chart-wrap" class="chart-3d-card" hidden>
+          <div class="chart-3d-header">
+            <div class="chart-3d-title-group">
+              <h3>กราฟอัตราแลกเปลี่ยน 3D</h3>
+              <span class="chart-3d-hint">ลากเพื่อหมุน 360° • ชี้ที่แท่งเพื่อดูค่า</span>
+            </div>
+            <div class="chart-3d-controls">
+              <button id="toggle-scale-btn" type="button" class="chart-btn">
+                สเกล: Log
+              </button>
+              <button id="toggle-rotate-btn" type="button" class="chart-btn is-active">
+                หมุนอัตโนมัติ
+              </button>
+              <button id="reset-view-btn" type="button" class="chart-btn">
+                รีเซ็ตมุม
+              </button>
+            </div>
+          </div>
+          <div class="chart-3d-stage">
+            <canvas id="rates-3d-canvas" aria-label="กราฟแท่ง 3 มิติแสดงอัตราแลกเปลี่ยนต่อ 1 USD"></canvas>
+            <div id="rates-3d-tooltip" class="chart-3d-tooltip" hidden></div>
+          </div>
+        </div>
+
         <ul id="rates-list" hidden></ul>
         <!-- สร้างรายการสำหรับแสดงอัตราแลกเปลี่ยนแต่ละสกุลเงิน -->
         <!-- JavaScript จะสร้างรายการ <li> และเพิ่มเข้ามาภายใน <ul> -->
@@ -108,7 +221,62 @@ const { user, apiKeyBase64 } = Astro.props; //บรรทัดนี้เป�
   const listEl = document.getElementById("rates-list"); //listEl	rates-list	แสดงรายการสกุลเงิน
   const updatedEl = document.getElementById("rates-updated"); //updatedEl	rates-updated	แสดงวันที่อัปเดต
   const base64DisplayEl = document.getElementById("base64-display"); //base64DisplayEl	base64-display	แสดง Base64 Token
+  const accessTokenDisplayEl = document.getElementById("access-token-display");
+  const copyAccessTokenBtn = document.getElementById(
+    "copy-access-token-btn",
+  ) as HTMLButtonElement | null;
+  const copyBase64Btn = document.getElementById(
+    "copy-base64-btn",
+  ) as HTMLButtonElement | null;
   const logoutLink = document.getElementById("logout-link"); //logoutLink	logout-link	เข้าถึงลิงก์ออกจากระบบ
+
+  const storedAccessToken = sessionStorage.getItem("access_token");
+  if (accessTokenDisplayEl) {
+    if (storedAccessToken) {
+      accessTokenDisplayEl.textContent =
+        storedAccessToken.length > 36
+          ? `${storedAccessToken.slice(0, 36)}…`
+          : storedAccessToken;
+      accessTokenDisplayEl.title = storedAccessToken;
+    } else {
+      accessTokenDisplayEl.textContent = "ไม่พบใน sessionStorage";
+      if (copyAccessTokenBtn) copyAccessTokenBtn.disabled = true;
+    }
+  }
+
+  function bindCopyButton(
+    btn: HTMLButtonElement | null,
+    getValue: () => string,
+  ): void {
+    btn?.addEventListener("click", async () => {
+      const val = getValue();
+      if (!val) return;
+      try {
+        await navigator.clipboard.writeText(val);
+        btn.textContent = "คัดลอกแล้ว";
+        btn.classList.add("is-copied");
+        window.setTimeout(() => {
+          btn.textContent = "คัดลอก";
+          btn.classList.remove("is-copied");
+        }, 1600);
+      } catch {
+        btn.textContent = "ไม่สำเร็จ";
+        window.setTimeout(() => {
+          btn.textContent = "คัดลอก";
+        }, 1600);
+      }
+    });
+  }
+
+  bindCopyButton(copyAccessTokenBtn, () => storedAccessToken ?? "");
+  bindCopyButton(
+    copyBase64Btn,
+    () =>
+      sessionStorage.getItem("apiKeyBase64") ||
+      ratesSection?.dataset.apiKeyBase64 ||
+      base64DisplayEl?.textContent?.trim() ||
+      "",
+  );
 
   const toggleViewBtn = document.getElementById("toggle-view-btn");
   let isGridView = false;
@@ -117,8 +285,477 @@ const { user, apiKeyBase64 } = Astro.props; //บรรทัดนี้เป�
     listEl?.classList.toggle("grid-view", isGridView);
   });
 
+  // ===== กราฟอัตราแลกเปลี่ยน 3D (Interactive 3D Bar Chart) =====
+  const chartWrapEl = document.getElementById("rates-chart-wrap");
+  const chartCanvas = document.getElementById(
+    "rates-3d-canvas",
+  ) as HTMLCanvasElement | null;
+  const chartTooltipEl = document.getElementById("rates-3d-tooltip");
+  const toggleScaleBtn = document.getElementById("toggle-scale-btn");
+  const toggleRotateBtn = document.getElementById("toggle-rotate-btn");
+  const resetViewBtn = document.getElementById("reset-view-btn");
+
+  interface RateBar {
+    currency: string;
+    value: number;
+    hue: number;
+    currentHeight: number;
+    targetHeight: number;
+  }
+
+  interface Vec3 {
+    x: number;
+    y: number;
+    z: number;
+  }
+
+  interface ProjectedPoint {
+    x: number;
+    y: number;
+    z: number;
+  }
+
+  interface ProjectedBarHit {
+    bar: RateBar;
+    polygons: ProjectedPoint[][];
+    depth: number;
+  }
+
+  const BAR_HUES = [215, 195, 255, 280, 330, 165, 35, 14, 150, 235];
+  const DEFAULT_YAW = -0.58;
+  const DEFAULT_PITCH = 0.46;
+  const MAX_BAR_HEIGHT = 145;
+
+  let chartBars: RateBar[] = [];
+  let useLogScale = true;
+  let autoRotate = true;
+  let yaw = DEFAULT_YAW;
+  let pitch = DEFAULT_PITCH;
+  let isDragging = false;
+  let lastPointerX = 0;
+  let lastPointerY = 0;
+  let hoveredCurrency: string | null = null;
+  let lastProjectedHits: ProjectedBarHit[] = [];
+  let animationFrameId = 0;
+
+  function formatCompactRate(value: number): string {
+    if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
+    if (value >= 100) return value.toFixed(0);
+    if (value >= 10) return value.toFixed(1);
+    return value.toFixed(2);
+  }
+
+  function computeTargetHeights(): void {
+    if (chartBars.length === 0) return;
+    const transformed = chartBars.map((b) =>
+      useLogScale ? Math.log10(Math.max(b.value, 0) + 1) : Math.max(b.value, 0),
+    );
+    const maxVal = Math.max(...transformed, 0.0001);
+    chartBars.forEach((bar, i) => {
+      const ratio = transformed[i] / maxVal;
+      bar.targetHeight = Math.max(12, ratio * MAX_BAR_HEIGHT);
+    });
+  }
+
+  function projectPoint(
+    p: Vec3,
+    width: number,
+    height: number,
+  ): ProjectedPoint {
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    const cosX = Math.cos(pitch);
+    const sinX = Math.sin(pitch);
+
+    // หมุนรอบแกน Y (ซ้าย-ขวา)
+    const x1 = p.x * cosY - p.z * sinY;
+    const z1 = p.x * sinY + p.z * cosY;
+
+    // หมุนรอบแกน X (ก้มมองจากด้านบน) โดยให้ +Y ชี้ขึ้น และ +Z อยู่ไกลจากกล้อง
+    const y2 = p.y * cosX + z1 * sinX;
+    const z2 = -p.y * sinX + z1 * cosX;
+
+    const fov = 560;
+    const camDist = 470;
+    const scale = fov / Math.max(80, camDist + z2);
+
+    return {
+      x: width * 0.5 + x1 * scale,
+      y: height * 0.66 - y2 * scale,
+      z: z2,
+    };
+  }
+
+  function pointInPolygon(
+    px: number,
+    py: number,
+    poly: ProjectedPoint[],
+  ): boolean {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i].x;
+      const yi = poly[i].y;
+      const xj = poly[j].x;
+      const yj = poly[j].y;
+      const intersect =
+        yi > py !== yj > py &&
+        px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-9) + xi;
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function resizeChartCanvas(): { width: number; height: number } {
+    if (!chartCanvas) return { width: 480, height: 320 };
+    const rect = chartCanvas.getBoundingClientRect();
+    const width = Math.max(260, Math.round(rect.width || 480));
+    const height = Math.max(240, Math.round(rect.height || 320));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    if (
+      chartCanvas.width !== Math.round(width * dpr) ||
+      chartCanvas.height !== Math.round(height * dpr)
+    ) {
+      chartCanvas.width = Math.round(width * dpr);
+      chartCanvas.height = Math.round(height * dpr);
+    }
+    return { width, height };
+  }
+
+  function draw3DChart(): void {
+    if (!chartCanvas || chartBars.length === 0) return;
+    const ctx = chartCanvas.getContext("2d");
+    if (!ctx) return;
+
+    const { width, height } = resizeChartCanvas();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
+
+    // 1. วาดฐานตาราง 3 มิติ (Grid Floor)
+    const cols = Math.min(5, chartBars.length);
+    const rows = Math.ceil(chartBars.length / cols);
+    const spacingX = 64;
+    const spacingZ = 76;
+    const halfGridX = ((cols - 1) * spacingX) / 2 + 44;
+    const halfGridZ = ((rows - 1) * spacingZ) / 2 + 44;
+
+    const floorCorners = [
+      { x: -halfGridX, y: 0, z: -halfGridZ },
+      { x: halfGridX, y: 0, z: -halfGridZ },
+      { x: halfGridX, y: 0, z: halfGridZ },
+      { x: -halfGridX, y: 0, z: halfGridZ },
+    ].map((pt) => projectPoint(pt, width, height));
+
+    ctx.beginPath();
+    ctx.moveTo(floorCorners[0].x, floorCorners[0].y);
+    for (let i = 1; i < floorCorners.length; i++) {
+      ctx.lineTo(floorCorners[i].x, floorCorners[i].y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = "rgba(148, 163, 184, 0.10)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // เส้นตารางบนพื้น 3D
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+    ctx.lineWidth = 1;
+    for (let c = 0; c <= cols; c++) {
+      const gx = -halfGridX + ((halfGridX * 2) / cols) * c;
+      const p1 = projectPoint({ x: gx, y: 0, z: -halfGridZ }, width, height);
+      const p2 = projectPoint({ x: gx, y: 0, z: halfGridZ }, width, height);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+    for (let r = 0; r <= rows; r++) {
+      const gz = -halfGridZ + ((halfGridZ * 2) / rows) * r;
+      const p1 = projectPoint({ x: -halfGridX, y: 0, z: gz }, width, height);
+      const p2 = projectPoint({ x: halfGridX, y: 0, z: gz }, width, height);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+
+    // 2. เตรียมแท่ง 3 มิติแต่ละสกุลเงิน แล้วเรียงจากไกลไปใกล้ (Painter's Algorithm)
+    const barHalfW = 18;
+    const barHalfD = 18;
+
+    const positionedBars = chartBars.map((bar, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const cx = (col - (cols - 1) / 2) * spacingX;
+      const cz = (row - (rows - 1) / 2) * spacingZ;
+      const centerProj = projectPoint(
+        { x: cx, y: bar.currentHeight * 0.5, z: cz },
+        width,
+        height,
+      );
+      return { bar, cx, cz, depth: centerProj.z };
+    });
+
+    positionedBars.sort((a, b) => b.depth - a.depth);
+    lastProjectedHits = [];
+
+    for (const item of positionedBars) {
+      const { bar, cx, cz } = item;
+      const h = bar.currentHeight;
+      const isHovered = hoveredCurrency === bar.currency;
+
+      const v: Vec3[] = [
+        { x: cx - barHalfW, y: 0, z: cz - barHalfD }, // 0: bottom-back-left
+        { x: cx + barHalfW, y: 0, z: cz - barHalfD }, // 1: bottom-back-right
+        { x: cx + barHalfW, y: 0, z: cz + barHalfD }, // 2: bottom-front-right
+        { x: cx - barHalfW, y: 0, z: cz + barHalfD }, // 3: bottom-front-left
+        { x: cx - barHalfW, y: h, z: cz - barHalfD }, // 4: top-back-left
+        { x: cx + barHalfW, y: h, z: cz - barHalfD }, // 5: top-back-right
+        { x: cx + barHalfW, y: h, z: cz + barHalfD }, // 6: top-front-right
+        { x: cx - barHalfW, y: h, z: cz + barHalfD }, // 7: top-front-left
+      ];
+
+      const p = v.map((pt) => projectPoint(pt, width, height));
+
+      // กำหนดด้านทั้ง 5 ด้านที่มองเห็นได้ (ไม่รวมใต้ฐาน)
+      const faces: {
+        indices: number[];
+        light: number;
+      }[] = [
+        { indices: [3, 2, 6, 7], light: 0.56 }, // ด้านหน้า
+        { indices: [0, 1, 5, 4], light: 0.44 }, // ด้านหลัง
+        { indices: [1, 2, 6, 5], light: 0.48 }, // ด้านขวา
+        { indices: [0, 3, 7, 4], light: 0.62 }, // ด้านซ้าย
+        { indices: [4, 5, 6, 7], light: 0.74 }, // ด้านบน
+      ];
+
+      const sortedFaces = faces
+        .map((face) => {
+          const pts = face.indices.map((i) => p[i]);
+          const avgZ = pts.reduce((sum, pt) => sum + pt.z, 0) / pts.length;
+          return { ...face, pts, avgZ };
+        })
+        .sort((a, b) => b.avgZ - a.avgZ);
+
+      const barPolygons: ProjectedPoint[][] = [];
+
+      // วาดเฉพาะ 3 ด้านที่อยู่ใกล้กล้องที่สุด (หรือเรียงจากไกลไปใกล้ทั้งหมดเพื่อให้ทึบสนิท)
+      for (const face of sortedFaces) {
+        const lightness = Math.min(
+          86,
+          Math.round(face.light * 100) + (isHovered ? 10 : 0),
+        );
+        const saturation = isHovered ? 92 : 78;
+
+        ctx.beginPath();
+        ctx.moveTo(face.pts[0].x, face.pts[0].y);
+        for (let i = 1; i < face.pts.length; i++) {
+          ctx.lineTo(face.pts[i].x, face.pts[i].y);
+        }
+        ctx.closePath();
+
+        ctx.fillStyle = `hsl(${bar.hue} ${saturation}% ${lightness}%)`;
+        ctx.fill();
+        ctx.strokeStyle = isHovered
+          ? "rgba(255, 255, 255, 0.9)"
+          : "rgba(15, 23, 42, 0.35)";
+        ctx.lineWidth = isHovered ? 1.5 : 0.8;
+        ctx.stroke();
+
+        barPolygons.push(face.pts);
+      }
+
+      lastProjectedHits.push({
+        bar,
+        polygons: barPolygons,
+        depth: item.depth,
+      });
+
+      // ป้ายค่าอัตราแลกเปลี่ยนด้านบนแท่ง
+      const topCenter = projectPoint({ x: cx, y: h + 10, z: cz }, width, height);
+      ctx.font = isHovered
+        ? "700 12px Inter, system-ui, sans-serif"
+        : "600 11px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillStyle = isHovered ? "#ffffff" : "#e2e8f0";
+      ctx.fillText(formatCompactRate(bar.value), topCenter.x, topCenter.y);
+
+      // ป้ายรหัสสกุลเงินบริเวณฐานแท่ง (อยู่ใต้แท่งเสมอไม่ว่าหมุนมุมใด)
+      const labelAnchor = projectPoint(
+        { x: cx, y: -10, z: cz },
+        width,
+        height,
+      );
+      ctx.font = isHovered
+        ? "700 12px Inter, system-ui, sans-serif"
+        : "600 11px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = isHovered ? "#fde047" : "#cbd5e1";
+      ctx.fillText(bar.currency, labelAnchor.x, labelAnchor.y + 2);
+    }
+
+    ctx.restore();
+  }
+
+  function animate3DChart(): void {
+    let needsMoreAnimation = false;
+
+    for (const bar of chartBars) {
+      const diff = bar.targetHeight - bar.currentHeight;
+      if (Math.abs(diff) > 0.2) {
+        bar.currentHeight += diff * 0.14;
+        needsMoreAnimation = true;
+      } else {
+        bar.currentHeight = bar.targetHeight;
+      }
+    }
+
+    if (autoRotate && !isDragging && !hoveredCurrency) {
+      yaw += 0.0045;
+      needsMoreAnimation = true;
+    }
+
+    draw3DChart();
+
+    if (needsMoreAnimation || autoRotate) {
+      animationFrameId = window.requestAnimationFrame(animate3DChart);
+    } else {
+      animationFrameId = 0;
+    }
+  }
+
+  function ensureAnimationLoop(): void {
+    if (!animationFrameId && chartBars.length > 0) {
+      animationFrameId = window.requestAnimationFrame(animate3DChart);
+    }
+  }
+
+  function init3DChart(entries: [string, number][]): void {
+    chartBars = entries.map(([currency, value], idx) => ({
+      currency,
+      value: Number(value),
+      hue: BAR_HUES[idx % BAR_HUES.length],
+      currentHeight: 0,
+      targetHeight: 12,
+    }));
+    computeTargetHeights();
+    chartWrapEl?.removeAttribute("hidden");
+    ensureAnimationLoop();
+  }
+
+  function updateHoverFromPointer(clientX: number, clientY: number): void {
+    if (!chartCanvas || !chartTooltipEl) return;
+    const rect = chartCanvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+
+    let hitBar: RateBar | null = null;
+    // เช็คจากแท่งที่อยู่หน้าสุด (ท้าย array) ย้อนกลับไปหลังสุด
+    for (let i = lastProjectedHits.length - 1; i >= 0; i--) {
+      const item = lastProjectedHits[i];
+      if (item.polygons.some((poly) => pointInPolygon(x, y, poly))) {
+        hitBar = item.bar;
+        break;
+      }
+    }
+
+    hoveredCurrency = hitBar ? hitBar.currency : null;
+    chartCanvas.style.cursor = isDragging
+      ? "grabbing"
+      : hitBar
+        ? "pointer"
+        : "grab";
+
+    if (hitBar) {
+      chartTooltipEl.innerHTML = `<strong>${hitBar.currency}</strong><span>1 USD = ${hitBar.value.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 })} ${hitBar.currency}</span>`;
+      const clampedLeft = Math.max(85, Math.min(rect.width - 85, x));
+      const clampedTop = Math.max(46, y - 14);
+      chartTooltipEl.style.left = `${clampedLeft}px`;
+      chartTooltipEl.style.top = `${clampedTop}px`;
+      chartTooltipEl.removeAttribute("hidden");
+    } else {
+      chartTooltipEl.setAttribute("hidden", "");
+    }
+
+    draw3DChart();
+  }
+
+  chartCanvas?.addEventListener("pointerdown", (e) => {
+    isDragging = true;
+    lastPointerX = e.clientX;
+    lastPointerY = e.clientY;
+    chartCanvas.setPointerCapture(e.pointerId);
+    chartCanvas.style.cursor = "grabbing";
+  });
+
+  chartCanvas?.addEventListener("pointermove", (e) => {
+    if (isDragging) {
+      const dx = e.clientX - lastPointerX;
+      const dy = e.clientY - lastPointerY;
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+
+      yaw += dx * 0.01;
+      pitch = Math.max(0.12, Math.min(1.25, pitch + dy * 0.008));
+      draw3DChart();
+      return;
+    }
+    updateHoverFromPointer(e.clientX, e.clientY);
+  });
+
+  const endDrag = (e: PointerEvent) => {
+    if (!isDragging) return;
+    isDragging = false;
+    if (chartCanvas?.hasPointerCapture(e.pointerId)) {
+      chartCanvas.releasePointerCapture(e.pointerId);
+    }
+    if (chartCanvas) chartCanvas.style.cursor = "grab";
+    ensureAnimationLoop();
+  };
+
+  chartCanvas?.addEventListener("pointerup", endDrag);
+  chartCanvas?.addEventListener("pointercancel", endDrag);
+  chartCanvas?.addEventListener("pointerleave", () => {
+    if (isDragging) return;
+    hoveredCurrency = null;
+    chartTooltipEl?.setAttribute("hidden", "");
+    draw3DChart();
+    ensureAnimationLoop();
+  });
+
+  toggleScaleBtn?.addEventListener("click", () => {
+    useLogScale = !useLogScale;
+    toggleScaleBtn.textContent = useLogScale ? "สเกล: Log" : "สเกล: จริง";
+    computeTargetHeights();
+    ensureAnimationLoop();
+  });
+
+  toggleRotateBtn?.addEventListener("click", () => {
+    autoRotate = !autoRotate;
+    toggleRotateBtn.classList.toggle("is-active", autoRotate);
+    ensureAnimationLoop();
+  });
+
+  resetViewBtn?.addEventListener("click", () => {
+    yaw = DEFAULT_YAW;
+    pitch = DEFAULT_PITCH;
+    draw3DChart();
+  });
+
+  window.addEventListener("resize", () => {
+    draw3DChart();
+  });
+
   logoutLink?.addEventListener("click", () => {
     sessionStorage.removeItem("apiKeyBase64"); //removeItem คือ การลบmemory ที่ถูกเก็บไว้ใน stroageของบราวเซอร์
+    sessionStorage.removeItem("access_token");
+    sessionStorage.removeItem("token_type");
   }); // sessionStorage	พื้นที่จัดเก็บข้อมูลใน Browser
   //เมื่อผู้ใช้คลิกลิงก์ออกจากระบบ จะลบ API Key ที่เก็บอยู่ใน Session Storage
 
@@ -218,6 +855,8 @@ const { user, apiKeyBase64 } = Astro.props; //บรรทัดนี้เป�
 
       if (statusEl) statusEl.setAttribute("hidden", ""); //  ตรวจสอบว่ามี Element statusEl ถ้ามี ให้เพิ่ม Attribute hidden เพื่อซ่อนข้อความสถานะเดิม
 
+      init3DChart(entries);
+
       const updatedThai = formatUpdatedThai(data.updated ?? ""); // เรียกใช้ฟังก์ชัน formatUpdatedThai() เพื่อแปลงวันที่อัปเดตจาก API
       if (updatedEl && updatedThai) {
         updatedEl.textContent = `อัปเดตล่าสุด: ${updatedThai}`; // กำหนดข้อความแสดงวันที่อัปเดตล่าสุดบนหน้าเว็บไซต์
@@ -239,40 +878,253 @@ const { user, apiKeyBase64 } = Astro.props; //บรรทัดนี้เป�
 
 <style>
   #user-card {
-    margin-top: 10px;
-    padding: 10px 14px;
-    background: rgba(255, 255, 255, 0.7);
-    border-radius: 8px;
+    margin-top: 12px;
+    padding: 18px 20px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(226, 232, 240, 0.95);
+    border-radius: 18px;
     width: 100%;
+    max-width: 520px;
     box-sizing: border-box;
-    text-align: center;
+    text-align: left;
+    box-shadow:
+      0 10px 30px rgba(15, 23, 42, 0.07),
+      0 1px 2px rgba(15, 23, 42, 0.04);
   }
 
-  #user-card .token-info {
-    margin-top: 4px;
+  .profile-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  .profile-identity {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .profile-avatar {
+    position: relative;
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #4f46e5 0%, #9333ea 100%);
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    box-shadow: 0 6px 14px rgba(79, 70, 229, 0.28);
+  }
+
+  .status-dot {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background: #22c55e;
+    border: 2px solid #ffffff;
+    box-sizing: border-box;
+  }
+
+  .profile-meta {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .profile-name-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .profile-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.3;
+    word-break: break-word;
+  }
+
+  .profile-role-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #4338ca;
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+  }
+
+  .profile-role-badge.is-admin {
+    color: #6d28d9;
+    background: #f5f3ff;
+    border-color: #ddd6fe;
+  }
+
+  .profile-sub {
+    margin: 3px 0 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
     font-size: 13px;
+    color: #64748b;
+    line-height: 1.4;
     word-break: break-all;
   }
 
-  #user-card a {
-    color: #3245ff;
-    font-size: 14px;
+  .profile-username {
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 500;
   }
 
   #user-card a#logout-link {
-    display: inline-block;
-    margin-top: 8px;
-    padding: 8px 14px;
-    background: #dc2626;
-    color: white;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 13px;
+    background: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #fecaca;
     text-decoration: none;
-    border-radius: 8px;
-    font-size: 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
     cursor: pointer;
+    flex-shrink: 0;
+    transition:
+      background 0.15s,
+      color 0.15s,
+      border-color 0.15s,
+      transform 0.12s;
   }
 
   #user-card a#logout-link:hover {
-    background: #b91c1c;
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #dc2626;
+    transform: translateY(-1px);
+  }
+
+  .token-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .token-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+  }
+
+  .token-label-group {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .token-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+  }
+
+  .token-tag {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 999px;
+    color: #0369a1;
+    background: #e0f2fe;
+    border: 1px solid #bae6fd;
+  }
+
+  .token-tag.is-alt {
+    color: #6d28d9;
+    background: #f5f3ff;
+    border-color: #ddd6fe;
+  }
+
+  .token-value-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  #user-card code.token-code {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: #0f172a;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 6px 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .token-copy-btn {
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition:
+      background 0.15s,
+      color 0.15s,
+      border-color 0.15s;
+  }
+
+  .token-copy-btn:hover:not(:disabled) {
+    background: #eef2ff;
+    border-color: #c7d2fe;
+    color: #4338ca;
+  }
+
+  .token-copy-btn.is-copied {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #047857;
+  }
+
+  .token-copy-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
   #rates {
@@ -434,6 +1286,115 @@ const { user, apiKeyBase64 } = Astro.props; //บรรทัดนี้เป�
 
   #toggle-view-btn:hover {
     background: #1e36b5;
+  }
+
+  .chart-3d-card {
+    margin: 0 0 16px;
+    padding: 14px;
+    border-radius: 14px;
+    background: linear-gradient(145deg, #0f172a 0%, #1e1b4b 100%);
+    color: #f8fafc;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    text-align: left;
+  }
+
+  .chart-3d-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+
+  .chart-3d-title-group h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: #f8fafc;
+  }
+
+  .chart-3d-hint {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: #94a3b8;
+  }
+
+  .chart-3d-controls {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .chart-btn {
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  .chart-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  .chart-btn.is-active {
+    background: #3245ff;
+    border-color: #6366f1;
+    color: #ffffff;
+  }
+
+  .chart-3d-stage {
+    position: relative;
+    width: 100%;
+    height: 320px;
+    border-radius: 10px;
+    background: radial-gradient(
+      circle at 50% 35%,
+      rgba(99, 102, 241, 0.22),
+      rgba(15, 23, 42, 0.55) 75%
+    );
+    overflow: hidden;
+  }
+
+  #rates-3d-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .chart-3d-tooltip {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    pointer-events: none;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid rgba(129, 140, 248, 0.6);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    white-space: nowrap;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    z-index: 5;
+  }
+
+  .chart-3d-tooltip strong {
+    color: #fde047;
+    font-size: 13px;
+  }
+
+  .chart-3d-tooltip[hidden] {
+    display: none;
   }
 
   #news {

@@ -4,61 +4,147 @@
 
 <section id="user-crud" aria-labelledby="user-crud-title">
   <div class="crud-header">
-    <div>
-      <h2 id="user-crud-title">จัดการรายชื่อผู้ใช้ (Bcrypt Hash)</h2>
-      <p class="crud-subtitle">
-        จำนวนผู้ใช้ทั้งหมด: <strong id="user-count">0</strong> คน
-      </p>
+    <div class="crud-brand">
+      <div class="crud-icon" aria-hidden="true">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          <path d="m9 12 2 2 4-4"></path>
+        </svg>
+      </div>
+      <div>
+        <div class="crud-title-row">
+          <h2 id="user-crud-title">จัดการรายชื่อผู้ใช้</h2>
+          <span class="badge-bcrypt">Bcrypt Hash</span>
+        </div>
+        <p class="crud-subtitle">
+          ทั้งหมด <strong id="user-count">0</strong> บัญชี • เข้ารหัสรหัสผ่านอัตโนมัติ (Salt 10)
+        </p>
+      </div>
     </div>
+
     <div class="crud-header-actions">
       <button id="open-add-user-btn" type="button" class="btn-primary">
-        + เพิ่มผู้ใช้ใหม่
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        <span id="open-add-user-label">เพิ่มผู้ใช้ใหม่</span>
       </button>
     </div>
   </div>
 
   <!-- ฟอร์มสำหรับกรอกชื่อผู้ใช้และรหัสผ่านใหม่ (Create) -->
   <form id="add-user-form" class="add-form" hidden>
-    <div class="form-fields">
-      <label for="new-user-name" class="sr-only">ชื่อผู้ใช้ (Username)</label>
-      <input
-        id="new-user-name"
-        name="username"
-        type="text"
-        placeholder="ชื่อผู้ใช้ (Username)..."
-        autocomplete="off"
-        maxlength="100"
-        required
-      />
-      <label for="new-user-password" class="sr-only">รหัสผ่าน (Password)</label>
-      <input
-        id="new-user-password"
-        name="password"
-        type="password"
-        placeholder="รหัสผ่าน (PW)..."
-        autocomplete="new-password"
-        maxlength="100"
-        required
-      />
-      <label for="new-user-email" class="sr-only">อีเมล (ไม่บังคับ)</label>
-      <input
-        id="new-user-email"
-        name="email"
-        type="email"
-        placeholder="อีเมล (ไม่บังคับ)..."
-        autocomplete="off"
-        maxlength="120"
-      />
+    <div class="add-form-title">เพิ่มบัญชีผู้ใช้ใหม่</div>
+    <div class="form-grid">
+      <div class="field-group">
+        <label for="new-user-name">
+          ชื่อผู้ใช้ (Username) <span class="req">*</span>
+        </label>
+        <input
+          id="new-user-name"
+          name="username"
+          type="text"
+          placeholder="เช่น somying"
+          autocomplete="off"
+          maxlength="100"
+          required
+        />
+      </div>
+
+      <div class="field-group">
+        <label for="new-user-password">
+          รหัสผ่าน (Password) <span class="req">*</span>
+        </label>
+        <div class="password-wrap">
+          <input
+            id="new-user-password"
+            name="password"
+            type="password"
+            placeholder="กรอกรหัสผ่านสำหรับเข้ารหัส Hash"
+            autocomplete="new-password"
+            maxlength="100"
+            required
+          />
+          <button
+            id="toggle-new-pw-btn"
+            type="button"
+            class="pw-toggle-btn"
+            aria-label="แสดงหรือซ่อนรหัสผ่าน"
+            title="แสดง/ซ่อนรหัสผ่าน"
+          >
+            แสดง
+          </button>
+        </div>
+      </div>
+
+      <div class="field-group field-full">
+        <label for="new-user-email">อีเมล (ไม่บังคับ)</label>
+        <input
+          id="new-user-email"
+          name="email"
+          type="email"
+          placeholder="example@domain.com (ถ้าเว้นว่างจะตั้งให้อัตโนมัติ)"
+          autocomplete="off"
+          maxlength="120"
+        />
+      </div>
     </div>
+
     <div class="form-actions">
-      <button id="save-add-user-btn" type="submit" class="btn-save">
-        บันทึก
-      </button>
       <button id="cancel-add-user-btn" type="button" class="btn-secondary">
         ยกเลิก
       </button>
+      <button id="save-add-user-btn" type="submit" class="btn-save">
+        บันทึก &amp; เข้ารหัส Hash
+      </button>
     </div>
   </form>
+
+  <!-- ช่องค้นหาผู้ใช้ -->
+  <div id="crud-search-wrap" class="search-wrap" hidden>
+    <svg
+      class="search-icon"
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="8"></circle>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+    </svg>
+    <input
+      id="user-search-input"
+      type="search"
+      placeholder="ค้นหาชื่อผู้ใช้ หรืออีเมล..."
+      aria-label="ค้นหาชื่อผู้ใช้หรืออีเมล"
+      autocomplete="off"
+    />
+  </div>
 
   <p
     id="crud-feedback"
@@ -69,7 +155,7 @@
   ></p>
 
   <!-- รายการผู้ใช้ (Read / Update / Delete) -->
-  <p id="users-empty" class="empty-state">กำลังโหลดรายชื่อผู้ใช้...</p>
+  <div id="users-empty" class="empty-state">กำลังโหลดรายชื่อผู้ใช้...</div>
   <ul id="users-list" class="users-list" hidden></ul>
 </section>
 
@@ -87,6 +173,7 @@
   const openAddBtn = document.getElementById(
     "open-add-user-btn",
   ) as HTMLButtonElement | null;
+  const openAddLabel = document.getElementById("open-add-user-label");
   const addForm = document.getElementById(
     "add-user-form",
   ) as HTMLFormElement | null;
@@ -96,6 +183,9 @@
   const newPasswordInput = document.getElementById(
     "new-user-password",
   ) as HTMLInputElement | null;
+  const toggleNewPwBtn = document.getElementById(
+    "toggle-new-pw-btn",
+  ) as HTMLButtonElement | null;
   const newEmailInput = document.getElementById(
     "new-user-email",
   ) as HTMLInputElement | null;
@@ -105,6 +195,10 @@
   const cancelAddBtn = document.getElementById(
     "cancel-add-user-btn",
   ) as HTMLButtonElement | null;
+  const searchWrapEl = document.getElementById("crud-search-wrap");
+  const searchInputEl = document.getElementById(
+    "user-search-input",
+  ) as HTMLInputElement | null;
   const usersListEl = document.getElementById(
     "users-list",
   ) as HTMLUListElement | null;
@@ -112,10 +206,55 @@
   const countEl = document.getElementById("user-count");
   const feedbackEl = document.getElementById("crud-feedback");
 
+  const AVATAR_GRADIENTS = [
+    "linear-gradient(135deg, #4f46e5, #7c3aed)",
+    "linear-gradient(135deg, #0284c7, #2563eb)",
+    "linear-gradient(135deg, #059669, #0d9488)",
+    "linear-gradient(135deg, #d97706, #ea580c)",
+    "linear-gradient(135deg, #db2777, #9333ea)",
+    "linear-gradient(135deg, #0891b2, #4f46e5)",
+  ];
+
   let usersCache: ApiUser[] = [];
   let currentUsername = "";
   let editingId: string | null = null;
+  let searchQuery = "";
   let feedbackTimer: number | undefined;
+
+  function getAvatarStyle(username: string): {
+    initials: string;
+    background: string;
+  } {
+    const clean = username.trim();
+    const initials = (clean.slice(0, 2) || "US").toUpperCase();
+    let hash = 0;
+    for (let i = 0; i < clean.length; i++) {
+      hash = (hash * 31 + clean.charCodeAt(i)) >>> 0;
+    }
+    return {
+      initials,
+      background: AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length],
+    };
+  }
+
+  function setAddFormVisible(visible: boolean): void {
+    if (!addForm) return;
+    if (visible) {
+      addForm.removeAttribute("hidden");
+      if (openAddLabel) openAddLabel.textContent = "ปิดฟอร์ม";
+      newUserInput?.focus();
+    } else {
+      addForm.setAttribute("hidden", "");
+      if (openAddLabel) openAddLabel.textContent = "เพิ่มผู้ใช้ใหม่";
+      if (newUserInput) newUserInput.value = "";
+      if (newPasswordInput) {
+        newPasswordInput.value = "";
+        newPasswordInput.type = "password";
+      }
+      if (toggleNewPwBtn) toggleNewPwBtn.textContent = "แสดง";
+      if (newEmailInput) newEmailInput.value = "";
+    }
+  }
 
   function showFeedback(message: string, isError = false): void {
     if (!feedbackEl) return;
@@ -157,7 +296,7 @@
       return false;
     }
     if (!password) {
-      showFeedback("กรุณากรอกรหัสผ่าน (PW)", true);
+      showFeedback("กรุณากรอกรหัสผ่าน (Password)", true);
       return false;
     }
 
@@ -179,7 +318,7 @@
       }
       await loadUsers();
       showFeedback(
-        `เพิ่มผู้ใช้ "${data.user.username}" และเข้ารหัส PW แบบ Hash เรียบร้อยแล้ว (สามารถใช้ Login ได้ทันที)`,
+        `เพิ่มผู้ใช้ "${data.user.username}" และเข้ารหัส Hash เรียบร้อยแล้ว`,
       );
       return true;
     } catch {
@@ -190,7 +329,7 @@
     }
   }
 
-  // Update: แก้ไขชื่อผู้ใช้ / อีเมล / รหัสผ่าน (ถ้ากรอกรหัสผ่านใหม่จะเข้ารหัส Hash ใหม่)
+  // Update: แก้ไขชื่อผู้ใช้ / อีเมล / รหัสผ่าน
   async function updateUser(
     id: string,
     username: string,
@@ -227,8 +366,8 @@
       await loadUsers();
       showFeedback(
         password
-          ? `อัปเดต "${data.user.username}" และเข้ารหัส PW ใหม่เรียบร้อยแล้ว`
-          : `อัปเดตผู้ใช้เป็น "${data.user.username}" เรียบร้อยแล้ว`,
+          ? `อัปเดต "${data.user.username}" และเข้ารหัส Hash ใหม่เรียบร้อยแล้ว`
+          : `อัปเดตข้อมูล "${data.user.username}" เรียบร้อยแล้ว`,
       );
       return true;
     } catch {
@@ -238,17 +377,23 @@
   }
 
   // Delete: ลบผู้ใช้ตาม id
-  async function deleteUser(id: string): Promise<void> {
+  async function deleteUser(user: ApiUser): Promise<void> {
+    if (!window.confirm(`ยืนยันการลบบัญชี "${user.username}" หรือไม่?`)) {
+      return;
+    }
     try {
-      const res = await fetch(`/api/users?id=${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(
+        `/api/users?id=${encodeURIComponent(user.id)}`,
+        {
+          method: "DELETE",
+        },
+      );
       const data = await res.json();
       if (!res.ok || !data.ok) {
         showFeedback(data.error ?? "ลบผู้ใช้ไม่สำเร็จ", true);
         return;
       }
-      if (editingId === id) {
+      if (editingId === user.id) {
         editingId = null;
       }
       await loadUsers();
@@ -260,19 +405,38 @@
 
   // แสดงผลรายการผู้ใช้ทั้งหมดบนหน้าจอ
   function renderUsers(): void {
-    const users = usersCache;
+    const allUsers = usersCache;
+    const q = searchQuery.trim().toLowerCase();
+    const filteredUsers = q
+      ? allUsers.filter(
+          (u) =>
+            u.username.toLowerCase().includes(q) ||
+            u.email.toLowerCase().includes(q) ||
+            u.role.toLowerCase().includes(q),
+        )
+      : allUsers;
 
     if (countEl) {
-      countEl.textContent = String(users.length);
+      countEl.textContent = String(allUsers.length);
+    }
+
+    if (searchWrapEl) {
+      if (allUsers.length > 0) {
+        searchWrapEl.removeAttribute("hidden");
+      } else {
+        searchWrapEl.setAttribute("hidden", "");
+      }
     }
 
     if (!usersListEl || !emptyEl) return;
 
     usersListEl.innerHTML = "";
 
-    if (users.length === 0) {
+    if (filteredUsers.length === 0) {
       emptyEl.textContent =
-        'ยังไม่มีรายชื่อผู้ใช้ กดปุ่ม "+ เพิ่มผู้ใช้ใหม่" เพื่อเริ่มต้น';
+        allUsers.length === 0
+          ? 'ยังไม่มีรายชื่อผู้ใช้ กดปุ่ม "+ เพิ่มผู้ใช้ใหม่" เพื่อเริ่มต้น'
+          : `ไม่พบผู้ใช้ที่ตรงกับ "${searchQuery.trim()}"`;
       emptyEl.removeAttribute("hidden");
       usersListEl.setAttribute("hidden", "");
       return;
@@ -281,47 +445,70 @@
     emptyEl.setAttribute("hidden", "");
     usersListEl.removeAttribute("hidden");
 
-    users.forEach((user, index) => {
+    filteredUsers.forEach((user) => {
       const li = document.createElement("li");
       li.className = "user-item";
 
       if (editingId === user.id) {
-        // โหมดแก้ไข (Update)
+        li.classList.add("is-editing");
         const editForm = document.createElement("form");
         editForm.className = "edit-inline-form";
+
+        const editHeading = document.createElement("div");
+        editHeading.className = "edit-heading";
+        editHeading.textContent = `แก้ไขบัญชี: ${user.username}`;
 
         const fieldsWrap = document.createElement("div");
         fieldsWrap.className = "edit-fields";
 
+        const usernameGroup = document.createElement("div");
+        usernameGroup.className = "field-group";
+        const usernameLabel = document.createElement("label");
+        usernameLabel.textContent = "ชื่อผู้ใช้ (Username)";
         const usernameInput = document.createElement("input");
         usernameInput.type = "text";
         usernameInput.value = user.username;
         usernameInput.maxLength = 100;
         usernameInput.required = true;
         usernameInput.placeholder = "ชื่อผู้ใช้ (Username)";
-        usernameInput.setAttribute("aria-label", "แก้ไขชื่อผู้ใช้");
+        usernameGroup.append(usernameLabel, usernameInput);
 
+        const passwordGroup = document.createElement("div");
+        passwordGroup.className = "field-group";
+        const passwordLabel = document.createElement("label");
+        passwordLabel.textContent = "รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)";
+        const pwWrap = document.createElement("div");
+        pwWrap.className = "password-wrap";
         const passwordInput = document.createElement("input");
         passwordInput.type = "password";
         passwordInput.maxLength = 100;
-        passwordInput.placeholder = "รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)";
+        passwordInput.placeholder = "กรอกเพื่อสร้าง Hash ใหม่";
         passwordInput.autocomplete = "new-password";
-        passwordInput.setAttribute("aria-label", "แก้ไขรหัสผ่าน");
+        const pwToggle = document.createElement("button");
+        pwToggle.type = "button";
+        pwToggle.className = "pw-toggle-btn";
+        pwToggle.textContent = "แสดง";
+        pwToggle.addEventListener("click", () => {
+          const showing = passwordInput.type === "text";
+          passwordInput.type = showing ? "password" : "text";
+          pwToggle.textContent = showing ? "แสดง" : "ซ่อน";
+        });
+        pwWrap.append(passwordInput, pwToggle);
+        passwordGroup.append(passwordLabel, pwWrap);
 
+        const emailGroup = document.createElement("div");
+        emailGroup.className = "field-group field-full";
+        const emailLabel = document.createElement("label");
+        emailLabel.textContent = "อีเมล";
         const emailInput = document.createElement("input");
         emailInput.type = "email";
         emailInput.value = user.email;
         emailInput.maxLength = 120;
         emailInput.placeholder = "อีเมล";
-        emailInput.setAttribute("aria-label", "แก้ไขอีเมล");
+        emailGroup.append(emailLabel, emailInput);
 
         const actions = document.createElement("div");
         actions.className = "item-actions";
-
-        const saveBtn = document.createElement("button");
-        saveBtn.type = "submit";
-        saveBtn.className = "btn-save btn-sm";
-        saveBtn.textContent = "บันทึก";
 
         const cancelBtn = document.createElement("button");
         cancelBtn.type = "button";
@@ -331,6 +518,11 @@
           editingId = null;
           renderUsers();
         });
+
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "submit";
+        saveBtn.className = "btn-save btn-sm";
+        saveBtn.textContent = "บันทึกการเปลี่ยนแปลง";
 
         const handleEscape = (e: KeyboardEvent) => {
           if (e.key === "Escape") {
@@ -354,9 +546,9 @@
           saveBtn.disabled = false;
         });
 
-        fieldsWrap.append(usernameInput, passwordInput, emailInput);
-        actions.append(saveBtn, cancelBtn);
-        editForm.append(fieldsWrap, actions);
+        fieldsWrap.append(usernameGroup, passwordGroup, emailGroup);
+        actions.append(cancelBtn, saveBtn);
+        editForm.append(editHeading, fieldsWrap, actions);
         li.appendChild(editForm);
 
         queueMicrotask(() => {
@@ -365,32 +557,80 @@
         });
       } else {
         // โหมดแสดงผลปกติ (Read)
+        const isCurrentUser =
+          Boolean(currentUsername) &&
+          user.username.toLowerCase() === currentUsername.toLowerCase();
+
+        const leftCol = document.createElement("div");
+        leftCol.className = "user-left";
+
+        const avatarStyle = getAvatarStyle(user.username);
+        const avatar = document.createElement("div");
+        avatar.className = "user-avatar";
+        avatar.style.background = avatarStyle.background;
+        avatar.textContent = avatarStyle.initials;
+        avatar.setAttribute("aria-hidden", "true");
+
         const info = document.createElement("div");
         info.className = "user-info";
 
         const topRow = document.createElement("div");
         topRow.className = "user-top-row";
 
-        const badge = document.createElement("span");
-        badge.className = "user-index";
-        badge.textContent = `${index + 1}.`;
-
         const nameSpan = document.createElement("span");
         nameSpan.className = "user-name";
         nameSpan.textContent = user.username;
 
-        const emailSpan = document.createElement("span");
-        emailSpan.className = "user-email";
-        emailSpan.textContent = `(${user.email})`;
+        const rolePill = document.createElement("span");
+        rolePill.className =
+          user.role.toLowerCase() === "admin"
+            ? "role-pill is-admin"
+            : "role-pill";
+        rolePill.textContent = user.role || "User";
 
-        topRow.append(badge, nameSpan, emailSpan);
+        topRow.append(nameSpan, rolePill);
 
-        const hashRow = document.createElement("div");
-        hashRow.className = "user-hash";
-        hashRow.title = user.passwordHash;
-        hashRow.textContent = `PW Hash: ${user.passwordHash.slice(0, 24)}...`;
+        if (isCurrentUser) {
+          const selfPill = document.createElement("span");
+          selfPill.className = "self-pill";
+          selfPill.textContent = "กำลังใช้งาน";
+          topRow.append(selfPill);
+        }
 
-        info.append(topRow, hashRow);
+        const emailRow = document.createElement("div");
+        emailRow.className = "user-email";
+        emailRow.textContent = user.email;
+
+        const hashWrap = document.createElement("div");
+        hashWrap.className = "user-hash-wrap";
+
+        const hashCode = document.createElement("code");
+        hashCode.className = "user-hash";
+        hashCode.title = user.passwordHash;
+        hashCode.textContent = `${user.passwordHash.slice(0, 28)}…`;
+
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "copy-hash-btn";
+        copyBtn.textContent = "คัดลอก Hash";
+        copyBtn.title = "คัดลอกค่า Bcrypt Hash เต็ม";
+        copyBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(user.passwordHash);
+            copyBtn.textContent = "คัดลอกแล้ว";
+            copyBtn.classList.add("is-copied");
+            window.setTimeout(() => {
+              copyBtn.textContent = "คัดลอก Hash";
+              copyBtn.classList.remove("is-copied");
+            }, 1600);
+          } catch {
+            showFeedback("ไม่สามารถคัดลอกได้", true);
+          }
+        });
+
+        hashWrap.append(hashCode, copyBtn);
+        info.append(topRow, emailRow, hashWrap);
+        leftCol.append(avatar, info);
 
         const actions = document.createElement("div");
         actions.className = "item-actions";
@@ -408,39 +648,46 @@
         deleteBtn.type = "button";
         deleteBtn.className = "btn-delete btn-sm";
         deleteBtn.textContent = "ลบ";
-        if (
-          currentUsername &&
-          user.username.toLowerCase() === currentUsername.toLowerCase()
-        ) {
+        if (isCurrentUser) {
           deleteBtn.disabled = true;
           deleteBtn.title = "ไม่สามารถลบบัญชีที่กำลังเข้าสู่ระบบอยู่ได้";
         }
         deleteBtn.addEventListener("click", () => {
-          void deleteUser(user.id);
+          void deleteUser(user);
         });
 
         actions.append(editBtn, deleteBtn);
-        li.append(info, actions);
+        li.append(leftCol, actions);
       }
 
       usersListEl.appendChild(li);
     });
   }
 
-  // เปิดฟอร์มเพิ่มผู้ใช้ใหม่
+  // สลับเปิด/ปิดฟอร์มเพิ่มผู้ใช้ใหม่
   openAddBtn?.addEventListener("click", () => {
-    if (!addForm || !newUserInput) return;
-    addForm.removeAttribute("hidden");
-    newUserInput.focus();
+    if (!addForm) return;
+    const isHidden = addForm.hasAttribute("hidden");
+    setAddFormVisible(isHidden);
   });
 
   // ปิดฟอร์มเพิ่มผู้ใช้ใหม่
   cancelAddBtn?.addEventListener("click", () => {
-    if (!addForm || !newUserInput || !newPasswordInput || !newEmailInput) return;
-    newUserInput.value = "";
-    newPasswordInput.value = "";
-    newEmailInput.value = "";
-    addForm.setAttribute("hidden", "");
+    setAddFormVisible(false);
+  });
+
+  // สลับแสดง/ซ่อนรหัสผ่านในฟอร์มเพิ่มผู้ใช้
+  toggleNewPwBtn?.addEventListener("click", () => {
+    if (!newPasswordInput) return;
+    const isVisible = newPasswordInput.type === "text";
+    newPasswordInput.type = isVisible ? "password" : "text";
+    toggleNewPwBtn.textContent = isVisible ? "แสดง" : "ซ่อน";
+  });
+
+  // ค้นหาผู้ใช้แบบเรียลไทม์
+  searchInputEl?.addEventListener("input", () => {
+    searchQuery = searchInputEl.value;
+    renderUsers();
   });
 
   // ส่งฟอร์มเพิ่มผู้ใช้ใหม่
@@ -453,10 +700,7 @@
       newEmailInput.value,
     );
     if (ok) {
-      newUserInput.value = "";
-      newPasswordInput.value = "";
-      newEmailInput.value = "";
-      newUserInput.focus();
+      setAddFormVisible(false);
     }
   });
 
@@ -467,14 +711,18 @@
 <style>
   #user-crud {
     margin-top: 20px;
-    padding: 16px;
-    background: rgba(255, 255, 255, 0.85);
-    border-radius: 12px;
+    padding: 20px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(226, 232, 240, 0.95);
+    border-radius: 18px;
     width: 100%;
     max-width: 520px;
     box-sizing: border-box;
     text-align: left;
-    box-shadow: 0 4px 16px rgba(17, 24, 39, 0.06);
+    box-shadow:
+      0 10px 30px rgba(15, 23, 42, 0.07),
+      0 1px 2px rgba(15, 23, 42, 0.04);
   }
 
   .crud-header {
@@ -483,73 +731,234 @@
     align-items: center;
     gap: 12px;
     flex-wrap: wrap;
-    margin-bottom: 12px;
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  .crud-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .crud-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    color: #4338ca;
+    background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+    border: 1px solid #c7d2fe;
+  }
+
+  .crud-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
   }
 
   .crud-header h2 {
     margin: 0;
-    font-size: 18px;
+    font-size: 17px;
+    font-weight: 700;
+    color: #0f172a;
+    letter-spacing: -0.01em;
+  }
+
+  .badge-bcrypt {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
     font-weight: 600;
-    color: #111827;
+    color: #4338ca;
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
   }
 
   .crud-subtitle {
-    margin: 2px 0 0;
-    font-size: 13px;
-    color: #4b5563;
+    margin: 3px 0 0;
+    font-size: 12.5px;
+    color: #64748b;
+  }
+
+  .crud-subtitle strong {
+    color: #0f172a;
+    font-weight: 600;
   }
 
   .crud-header-actions {
     display: flex;
     gap: 8px;
     align-items: center;
-    flex-wrap: wrap;
   }
 
+  /* ฟอร์มเพิ่มผู้ใช้ */
   .add-form {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    margin-bottom: 12px;
-    padding: 12px;
-    background: #f9fafb;
-    border: 1px solid #e5e7eb;
-    border-radius: 10px;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding: 16px;
+    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    animation: slideFadeIn 0.18s ease-out;
   }
 
-  .form-fields,
+  @keyframes slideFadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .add-form-title,
+  :global(.edit-heading) {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #1e293b;
+  }
+
+  .form-grid,
   :global(.edit-fields) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+  }
+
+  .field-group,
+  :global(.field-group) {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    width: 100%;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .field-full,
+  :global(.field-full) {
+    grid-column: 1 / -1;
+  }
+
+  .field-group label,
+  :global(.field-group label) {
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+  }
+
+  .req {
+    color: #e11d48;
+  }
+
+  .password-wrap,
+  :global(.password-wrap) {
+    position: relative;
+    display: flex;
+    align-items: center;
   }
 
   .add-form input,
   :global(.edit-inline-form input) {
     width: 100%;
-    padding: 8px 12px;
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
-    font-size: 14px;
+    padding: 9px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    font-size: 13.5px;
     box-sizing: border-box;
-    background: #fff;
-    color: #111827;
+    background: #ffffff;
+    color: #0f172a;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+
+  .password-wrap input,
+  :global(.password-wrap input) {
+    padding-right: 54px;
   }
 
   .add-form input:focus,
-  :global(.edit-inline-form input:focus) {
-    outline: 2px solid #3245ff;
-    outline-offset: 1px;
-    border-color: transparent;
+  :global(.edit-inline-form input:focus),
+  #user-search-input:focus {
+    outline: none;
+    border-color: #4f46e5;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+  }
+
+  .pw-toggle-btn,
+  :global(.pw-toggle-btn) {
+    position: absolute;
+    right: 6px;
+    padding: 4px 8px;
+    border: none;
+    border-radius: 6px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .pw-toggle-btn:hover,
+  :global(.pw-toggle-btn:hover) {
+    background: #e2e8f0;
+    color: #0f172a;
   }
 
   .form-actions {
     display: flex;
-    gap: 6px;
+    gap: 8px;
     justify-content: flex-end;
+    padding-top: 2px;
   }
 
+  /* ช่องค้นหา */
+  .search-wrap {
+    position: relative;
+    margin-bottom: 12px;
+  }
+
+  .search-icon {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    pointer-events: none;
+  }
+
+  #user-search-input {
+    width: 100%;
+    padding: 9px 12px 9px 36px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    font-size: 13.5px;
+    background: #f8fafc;
+    color: #0f172a;
+    box-sizing: border-box;
+    transition:
+      background 0.15s,
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+
+  #user-search-input:focus {
+    background: #ffffff;
+  }
+
+  /* ปุ่มทั้งหมด */
   .btn-primary,
   .btn-save,
   .btn-secondary,
@@ -557,127 +966,186 @@
   :global(.btn-delete),
   :global(.btn-save),
   :global(.btn-secondary) {
-    padding: 8px 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 14px;
     border: none;
-    border-radius: 8px;
-    font-size: 14px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 600;
     cursor: pointer;
     transition:
-      opacity 0.15s,
-      background 0.15s;
+      transform 0.12s,
+      background 0.15s,
+      box-shadow 0.15s,
+      opacity 0.15s;
   }
 
   .btn-primary {
-    background: #3245ff;
-    color: #fff;
-    font-weight: 500;
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28);
   }
 
   .btn-primary:hover {
-    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(79, 70, 229, 0.36);
   }
 
   .btn-save,
   :global(.btn-save) {
-    background: #16a34a;
-    color: #fff;
+    background: linear-gradient(135deg, #16a34a 0%, #059669 100%);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(22, 163, 74, 0.25);
   }
 
   .btn-save:hover,
   :global(.btn-save:hover) {
-    background: #15803d;
+    opacity: 0.94;
   }
 
   .btn-save:disabled,
   :global(.btn-save:disabled),
   :global(.btn-delete:disabled) {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
+    transform: none;
   }
 
   .btn-secondary,
   :global(.btn-secondary) {
-    background: #e5e7eb;
-    color: #111827;
+    background: #ffffff;
+    color: #475569;
+    border: 1px solid #cbd5e1;
   }
 
   .btn-secondary:hover,
   :global(.btn-secondary:hover) {
-    background: #d1d5db;
+    background: #f1f5f9;
+    color: #0f172a;
   }
 
   :global(.btn-edit) {
-    background: #2563eb;
-    color: #fff;
+    background: #eef2ff;
+    color: #4338ca;
+    border: 1px solid #e0e7ff;
   }
 
   :global(.btn-edit:hover) {
-    background: #1d4ed8;
+    background: #e0e7ff;
   }
 
   :global(.btn-delete) {
-    background: #dc2626;
-    color: #fff;
+    background: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #fee2e2;
   }
 
-  :global(.btn-delete:hover) {
-    background: #b91c1c;
+  :global(.btn-delete:hover:not(:disabled)) {
+    background: #fee2e2;
   }
 
   :global(.btn-sm) {
-    padding: 5px 10px;
-    font-size: 13px;
+    padding: 6px 11px;
+    font-size: 12.5px;
+    border-radius: 8px;
   }
 
+  /* แถบแจ้งเตือน */
   .crud-feedback {
-    margin: 0 0 10px;
-    padding: 8px 12px;
-    border-radius: 8px;
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
     font-size: 13px;
+    font-weight: 500;
     background: #ecfdf5;
     color: #065f46;
+    border: 1px solid #a7f3d0;
+    animation: slideFadeIn 0.16s ease-out;
   }
 
   .crud-feedback.is-error {
     background: #fef2f2;
     color: #991b1b;
+    border-color: #fecaca;
   }
 
   .empty-state {
     margin: 4px 0 0;
-    padding: 14px;
-    border: 1px dashed #d1d5db;
-    border-radius: 8px;
+    padding: 24px 16px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    background: #f8fafc;
     text-align: center;
-    font-size: 14px;
-    color: #6b7280;
+    font-size: 13.5px;
+    color: #64748b;
   }
 
+  /* รายการผู้ใช้ */
   .users-list {
     list-style: none;
     padding: 0;
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
 
   :global(.user-item) {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    background: #fff;
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
+    gap: 12px;
+    padding: 12px 14px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 13px;
     box-sizing: border-box;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s,
+      transform 0.12s;
+  }
+
+  :global(.user-item:hover) {
+    border-color: #c7d2fe;
+    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.08);
+  }
+
+  :global(.user-item.is-editing) {
+    background: #f8fafc;
+    border-color: #818cf8;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+  }
+
+  :global(.user-left) {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  :global(.user-avatar) {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14);
   }
 
   :global(.user-info) {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     min-width: 0;
     flex: 1;
   }
@@ -689,30 +1157,96 @@
     flex-wrap: wrap;
   }
 
-  :global(.user-index) {
-    font-size: 13px;
-    color: #6b7280;
-    flex-shrink: 0;
-  }
-
   :global(.user-name) {
-    font-size: 15px;
-    color: #111827;
-    font-weight: 600;
+    font-size: 14.5px;
+    color: #0f172a;
+    font-weight: 700;
     word-break: break-word;
   }
 
+  :global(.role-pill) {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #475569;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+  }
+
+  :global(.role-pill.is-admin) {
+    color: #6d28d9;
+    background: #f5f3ff;
+    border-color: #ddd6fe;
+  }
+
+  :global(.self-pill) {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #047857;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+  }
+
   :global(.user-email) {
-    font-size: 12px;
-    color: #6b7280;
+    font-size: 12.5px;
+    color: #64748b;
     word-break: break-all;
+  }
+
+  :global(.user-hash-wrap) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 3px;
   }
 
   :global(.user-hash) {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 11px;
-    color: #4b5563;
-    word-break: break-all;
+    color: #475569;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    padding: 2px 7px;
+    border-radius: 6px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global(.copy-hash-btn) {
+    padding: 2px 7px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #475569;
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background 0.15s,
+      color 0.15s,
+      border-color 0.15s;
+  }
+
+  :global(.copy-hash-btn:hover) {
+    background: #eef2ff;
+    border-color: #c7d2fe;
+    color: #4338ca;
+  }
+
+  :global(.copy-hash-btn.is-copied) {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #047857;
   }
 
   :global(.item-actions) {
@@ -724,7 +1258,7 @@
   :global(.edit-inline-form) {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     width: 100%;
   }
 
@@ -732,19 +1266,29 @@
     justify-content: flex-end;
   }
 
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-
   [hidden] {
     display: none !important;
+  }
+
+  @media screen and (max-width: 520px) {
+    #user-crud {
+      padding: 16px;
+    }
+
+    .form-grid,
+    :global(.edit-fields) {
+      grid-template-columns: 1fr;
+    }
+
+    :global(.user-item) {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    :global(.item-actions) {
+      justify-content: flex-end;
+      padding-top: 6px;
+      border-top: 1px solid #f1f5f9;
+    }
   }
 </style>
