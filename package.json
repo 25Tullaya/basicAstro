@@ -13,9 +13,11 @@
   },
   "dependencies": {
     "@astrojs/node": "^11.1.15",
-    "astro": "^7.4.13"
+    "astro": "^7.4.13",
+    "bcrypt": "^6.0.0"
   },
   "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
     "@types/node": "^26.6.11"
   }
 }

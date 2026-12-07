@@ -1,0 +1,29 @@
+[
+  {
+    "id": "default-admin",
+    "username": "admin",
+    "password": "$2b$10$xqqggwIPjE5hMJxDxRX9jusK88aDKmrzzKfIxK5nCILKLbyolFKPK",
+    "name": "ผู้ดูแลระบบ",
+    "email": "admin@example.com",
+    "role": "Admin",
+    "createdAt": "2026-12-07T01:50:51.521Z"
+  },
+  {
+    "id": "default-somchai",
+    "username": "somchai",
+    "password": "$2b$10$N39PDA5Ffrp2QyYXM2ZsROqgl4jUW9dV/dfHqK.C9xVfZLlIr6jqe",
+    "name": "สมชาย ใจดี",
+    "email": "somchai@example.com",
+    "role": "User",
+    "createdAt": "2026-12-07T01:50:51.521Z"
+  },
+  {
+    "id": "1b9a4a36-338d-4384-9f98-3e78e6c8ea53",
+    "username": "copter",
+    "password": "$2b$10$CHQSySiuUTXYCIoko9xS7eXSLRT326k7u2RGOUldPAbsXQctfmtKi",
+    "name": "copter",
+    "email": "copter@gmail.com",
+    "role": "User",
+    "createdAt": "2026-12-07T01:54:55.580Z"
+  }
+]

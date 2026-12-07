@@ -1,46 +1,57 @@
 ---
-// คอมโพเนนต์จัดการรายชื่อผู้ใช้ (CRUD) โดยเก็บข้อมูลไว้ใน sessionStorage ของเบราว์เซอร์
+// คอมโพเนนต์จัดการรายชื่อผู้ใช้ (CRUD) เชื่อมต่อกับ /api/users พร้อมเข้ารหัสรหัสผ่านด้วย bcrypt
 ---
 
 <section id="user-crud" aria-labelledby="user-crud-title">
   <div class="crud-header">
     <div>
-      <h2 id="user-crud-title">จัดการรายชื่อผู้ใช้ (Session Storage)</h2>
+      <h2 id="user-crud-title">จัดการรายชื่อผู้ใช้ (Bcrypt Hash)</h2>
       <p class="crud-subtitle">
         จำนวนผู้ใช้ทั้งหมด: <strong id="user-count">0</strong> คน
       </p>
     </div>
     <div class="crud-header-actions">
       <button id="open-add-user-btn" type="button" class="btn-primary">
-        + เพิ่มชื่อผู้ใช้ใหม่
-      </button>
-      <button
-        id="clear-all-users-btn"
-        type="button"
-        class="btn-danger-outline"
-        hidden
-      >
-        ล้างทั้งหมด
+        + เพิ่มผู้ใช้ใหม่
       </button>
     </div>
   </div>
 
-  <!-- ฟอร์มสำหรับกรอกชื่อผู้ใช้ใหม่ (Create) -->
+  <!-- ฟอร์มสำหรับกรอกชื่อผู้ใช้และรหัสผ่านใหม่ (Create) -->
   <form id="add-user-form" class="add-form" hidden>
-    <label for="new-user-name" class="sr-only">
-      ชื่อผู้ใช้คนใหม่
-    </label>
-    <input
-      id="new-user-name"
-      name="name"
-      type="text"
-      placeholder="กรอกชื่อผู้ใช้คนใหม่..."
-      autocomplete="off"
-      maxlength="100"
-      required
-    />
+    <div class="form-fields">
+      <label for="new-user-name" class="sr-only">ชื่อผู้ใช้ (Username)</label>
+      <input
+        id="new-user-name"
+        name="username"
+        type="text"
+        placeholder="ชื่อผู้ใช้ (Username)..."
+        autocomplete="off"
+        maxlength="100"
+        required
+      />
+      <label for="new-user-password" class="sr-only">รหัสผ่าน (Password)</label>
+      <input
+        id="new-user-password"
+        name="password"
+        type="password"
+        placeholder="รหัสผ่าน (PW)..."
+        autocomplete="new-password"
+        maxlength="100"
+        required
+      />
+      <label for="new-user-email" class="sr-only">อีเมล (ไม่บังคับ)</label>
+      <input
+        id="new-user-email"
+        name="email"
+        type="email"
+        placeholder="อีเมล (ไม่บังคับ)..."
+        autocomplete="off"
+        maxlength="120"
+      />
+    </div>
     <div class="form-actions">
-      <button type="submit" class="btn-save">
+      <button id="save-add-user-btn" type="submit" class="btn-save">
         บันทึก
       </button>
       <button id="cancel-add-user-btn" type="button" class="btn-secondary">
@@ -58,26 +69,23 @@
   ></p>
 
   <!-- รายการผู้ใช้ (Read / Update / Delete) -->
-  <p id="users-empty" class="empty-state">
-    ยังไม่มีรายชื่อผู้ใช้ใน Session Storage กดปุ่ม "+ เพิ่มชื่อผู้ใช้ใหม่" เพื่อเริ่มต้น
-  </p>
+  <p id="users-empty" class="empty-state">กำลังโหลดรายชื่อผู้ใช้...</p>
   <ul id="users-list" class="users-list" hidden></ul>
 </section>
 
 <script>
-  const STORAGE_KEY = "crudUsers";
-
-  interface StoredUser {
+  interface ApiUser {
     id: string;
+    username: string;
     name: string;
+    email: string;
+    role: string;
+    passwordHash: string;
     createdAt: string;
   }
 
   const openAddBtn = document.getElementById(
     "open-add-user-btn",
-  ) as HTMLButtonElement | null;
-  const clearAllBtn = document.getElementById(
-    "clear-all-users-btn",
   ) as HTMLButtonElement | null;
   const addForm = document.getElementById(
     "add-user-form",
@@ -85,6 +93,15 @@
   const newUserInput = document.getElementById(
     "new-user-name",
   ) as HTMLInputElement | null;
+  const newPasswordInput = document.getElementById(
+    "new-user-password",
+  ) as HTMLInputElement | null;
+  const newEmailInput = document.getElementById(
+    "new-user-email",
+  ) as HTMLInputElement | null;
+  const saveAddBtn = document.getElementById(
+    "save-add-user-btn",
+  ) as HTMLButtonElement | null;
   const cancelAddBtn = document.getElementById(
     "cancel-add-user-btn",
   ) as HTMLButtonElement | null;
@@ -95,30 +112,10 @@
   const countEl = document.getElementById("user-count");
   const feedbackEl = document.getElementById("crud-feedback");
 
+  let usersCache: ApiUser[] = [];
+  let currentUsername = "";
   let editingId: string | null = null;
   let feedbackTimer: number | undefined;
-
-  // Read: อ่านรายชื่อผู้ใช้จาก sessionStorage
-  function getUsers(): StoredUser[] {
-    try {
-      const raw = sessionStorage.getItem(STORAGE_KEY); //sessionStorage.getItem() ใช้อ่านข้อมูลจาก Session Storage / STORAGE_KEY เป็นชื่อ Key ที่ใช้ค้นหาข้อมูล โดยกำหนดไว้เป็น "crudUsers"
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return []; //JSON.parse() แปลงข้อมูล JSON ให้กลับมาเป็น JavaScript Array
-      return parsed.filter(
-        //กรองข้อมูลผู้ใช้ที่ถูกต้อง
-        (item): item is StoredUser =>
-          item && typeof item.id === "string" && typeof item.name === "string",
-      );
-    } catch {
-      return []; //return [] ส่ง Array ว่างกลับไปหากไม่มีข้อมูลหรือเกิดข้อผิดพลาด
-    }
-  }
-
-  // บันทึกรายชื่อผู้ใช้ลง sessionStorage
-  function saveUsers(users: StoredUser[]): void {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(users)); //บันทึกข้อมูลลงใน Browser / JSON.stringify() แปลง Array ให้เป็นข้อความ JSON
-  }
 
   function showFeedback(message: string, isError = false): void {
     if (!feedbackEl) return;
@@ -128,132 +125,206 @@
     window.clearTimeout(feedbackTimer);
     feedbackTimer = window.setTimeout(() => {
       feedbackEl.setAttribute("hidden", "");
-    }, 3000);
+    }, 3500);
   }
 
-  // Create: เพิ่มผู้ใช้ใหม่
-  function createUser(rawName: string): boolean {
-    //ประกาศฟังก์ชันเพิ่มผู้ใช้ โดยรับชื่อเข้ามาและส่งผลลัพธ์กลับเป็นจริงหรือเท็จ
-    const name = rawName.trim();
-    if (!name) {
-      //!name หมายถึงไม่มีค่า หรือเป็นข้อความว่าง
-      showFeedback("กรุณากรอกชื่อผู้ใช้", true);
+  // Read: โหลดรายชื่อผู้ใช้จาก Server (/api/users)
+  async function loadUsers(): Promise<void> {
+    try {
+      const res = await fetch("/api/users");
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showFeedback(data.error ?? "โหลดรายชื่อผู้ใช้ไม่สำเร็จ", true);
+        return;
+      }
+      usersCache = Array.isArray(data.users) ? data.users : [];
+      currentUsername = String(data.currentUsername ?? "");
+      renderUsers();
+    } catch {
+      showFeedback("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์", true);
+    }
+  }
+
+  // Create: เพิ่มผู้ใช้ใหม่พร้อมเข้ารหัสรหัสผ่านด้วย bcrypt ฝั่งเซิร์ฟเวอร์
+  async function createUser(
+    username: string,
+    password: string,
+    email: string,
+  ): Promise<boolean> {
+    const cleanUsername = username.trim();
+    if (!cleanUsername) {
+      showFeedback("กรุณากรอกชื่อผู้ใช้ (Username)", true);
+      return false;
+    }
+    if (!password) {
+      showFeedback("กรุณากรอกรหัสผ่าน (PW)", true);
       return false;
     }
 
-    const users = getUsers(); //ดึงรายชื่อผู้ใช้เดิมทั้งหมดออกมาก่อน เพื่อเตรียมเพิ่มผู้ใช้ใหม่เข้าไป
-    const id =
-      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
-    users.push({
-      //users.push() เพิ่มข้อมูลใหม่เข้าไปใน Array
-      id,
-      name,
-      createdAt: new Date().toISOString(), //createdAt เก็บวันที่และเวลาที่สร้างผู้ใช้
-    });
-    saveUsers(users); //เรียกฟังก์ชัน saveUsers() เพื่อนำรายชื่อผู้ใช้ทั้งหมดที่มีผู้ใช้ใหม่เพิ่มเข้ามาแล้ว ไปบันทึกลงใน Session Storage
-    renderUsers(); //รายชื่อใหม่ปรากฏบนหน้าจอทันทีหลังจากบันทึกข้อมูล
-    showFeedback(`เพิ่มผู้ใช้ "${name}" เรียบร้อยแล้ว`);
-    return true; //ส่งค่ากลับเป็น true หมายถึงการเพิ่มผู้ใช้สำเร็จ ค่านี้จะถูกนำไปตรวจสอบในส่วนที่เรียกใช้ฟังก์ชัน
+    if (saveAddBtn) saveAddBtn.disabled = true;
+    try {
+      const res = await fetch("/api/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: cleanUsername,
+          password,
+          email: email.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showFeedback(data.error ?? "เพิ่มผู้ใช้ไม่สำเร็จ", true);
+        return false;
+      }
+      await loadUsers();
+      showFeedback(
+        `เพิ่มผู้ใช้ "${data.user.username}" และเข้ารหัส PW แบบ Hash เรียบร้อยแล้ว (สามารถใช้ Login ได้ทันที)`,
+      );
+      return true;
+    } catch {
+      showFeedback("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์", true);
+      return false;
+    } finally {
+      if (saveAddBtn) saveAddBtn.disabled = false;
+    }
   }
 
-  // Update: แก้ไขชื่อผู้ใช้ตาม id
-  function updateUser(id: string, rawName: string): boolean {
-    //รับชื่อและid ใหม่จากUser
-    const name = rawName.trim();
-    if (!name) {
+  // Update: แก้ไขชื่อผู้ใช้ / อีเมล / รหัสผ่าน (ถ้ากรอกรหัสผ่านใหม่จะเข้ารหัส Hash ใหม่)
+  async function updateUser(
+    id: string,
+    username: string,
+    password: string,
+    email: string,
+  ): Promise<boolean> {
+    const cleanUsername = username.trim();
+    if (!cleanUsername) {
       showFeedback("ชื่อผู้ใช้ต้องไม่เป็นค่าว่าง", true);
       return false;
     }
 
-    const users = getUsers(); //อ่านข้อมูลผู้ใช้ทั้งหมดจากSessionStorage
-    const target = users.find((u) => u.id === id); //ค้นหาผู้ใช้ที่มี id ตรงกัน
-    if (!target) return false;
+    try {
+      const payload: Record<string, string> = {
+        id,
+        username: cleanUsername,
+        email: email.trim(),
+      };
+      if (password) {
+        payload.password = password;
+      }
 
-    target.name = name; //เปลื่อนเป็นชื่อใหม่
-    saveUsers(users); //บันทึกข้อมูลที่แก้ไชแล้ว
-    editingId = null; //เพื่อยกเลิกสถานะการแก้ไขข้อมูล
-    renderUsers(); //แสดงข้อมูลใหม่
-    showFeedback(`อัปเดตชื่อผู้ใช้เป็น "${name}" เรียบร้อยแล้ว`);
-    return true;
+      const res = await fetch("/api/users", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showFeedback(data.error ?? "อัปเดตผู้ใช้ไม่สำเร็จ", true);
+        return false;
+      }
+      editingId = null;
+      await loadUsers();
+      showFeedback(
+        password
+          ? `อัปเดต "${data.user.username}" และเข้ารหัส PW ใหม่เรียบร้อยแล้ว`
+          : `อัปเดตผู้ใช้เป็น "${data.user.username}" เรียบร้อยแล้ว`,
+      );
+      return true;
+    } catch {
+      showFeedback("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์", true);
+      return false;
+    }
   }
 
   // Delete: ลบผู้ใช้ตาม id
-  function deleteUser(id: string): void {
-    //จะรับidของผู้ใช้ที่ต้องการลบ / void หมายถึงฟังก์ชันนี้ไม่ได้ส่งค่ากลับ
-    const users = getUsers(); //เรียกใช้ getUsers() เพื่อดึงข้อมูลผู้ใช้ทั้งหมดจาก Session Storage มาเก็บไว้ในตัวแปร users
-    const target = users.find((u) => u.id === id); // u คือผู้ใช้แต่ละคน / u.id === id ตรวจสอบว่า ID ตรงกันหรือไม่ / target เก็บข้อมูลผู้ใช้ที่ค้นพบ
-    const nextUsers = users.filter((u) => u.id !== id); //u.id !== id หมายถึง เลือกเฉพาะผู้ใช้ที่มี ID ไม่ตรงกับ ID ที่ต้องการลบ
-    saveUsers(nextUsers); //nextUsers เก็บรายชื่อผู้ใช้ที่เหลือหลังจากตัดผู้ใช้เป้าหมายออกแล้ว / บันทึกข้อมูลผู้ใช้ที่เหลือลงใน Session Storage
-    if (editingId === id) {
-      //editingId === id ตรวจสอบว่าผู้ใช้ที่กำลังแก้ไขอยู่เป็นคนเดียวกับผู้ใช้ที่กำลังจะลบหรือไม่
-      editingId = null; //editingId = null หากเป็นคนเดียวกัน ให้ยกเลิกสถานะการแก้ไข
-    }
-    renderUsers(); //แสดงรายชื่อผู้ใช้ใหม่ โดยไม่แสดงผู้ใช้ที่ถูกลบไปแล้ว
-    if (target) {
-      //ตรวจสอบว่าพบผู้ใช้ที่ต้องการลบหรือไม่
-      showFeedback(`ลบผู้ใช้ "${target.name}" เรียบร้อยแล้ว`);
+  async function deleteUser(id: string): Promise<void> {
+    try {
+      const res = await fetch(`/api/users?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showFeedback(data.error ?? "ลบผู้ใช้ไม่สำเร็จ", true);
+        return;
+      }
+      if (editingId === id) {
+        editingId = null;
+      }
+      await loadUsers();
+      showFeedback(`ลบผู้ใช้ "${data.deleted.username}" เรียบร้อยแล้ว`);
+    } catch {
+      showFeedback("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์", true);
     }
   }
 
   // แสดงผลรายการผู้ใช้ทั้งหมดบนหน้าจอ
   function renderUsers(): void {
-    const users = getUsers();
+    const users = usersCache;
 
     if (countEl) {
-      //countEl คือ Element ที่ใช้แสดงจำนวนผู้ใช้
-      countEl.textContent = String(users.length); //users.length นับจำนวนผู้ใช้ทั้งหมด / textContent นำจำนวนไปแสดงบนหน้าเว็บไซต์
+      countEl.textContent = String(users.length);
     }
 
-    if (clearAllBtn) {
-      //ควบคุมการแสดงปุ่มล้างข้อมูลทั้งหมด
-      clearAllBtn.hidden = users.length === 0; //ตรวจสอบว่ามีผู้ใช้เป็น0คนหรือไม่
-    }
+    if (!usersListEl || !emptyEl) return;
 
-    if (!usersListEl || !emptyEl) return; //usersListEl คือพื้นที่สำหรับแสดงรายชื่อผู้ใช้ / emptyEl คือพื้นที่แสดงข้อความเมื่อไม่มีข้อมูล
-
-    usersListEl.innerHTML = ""; //ลบเนื้อหาภายในรายการผู้ใช้เดิมทั้งหมด เพื่อเตรียมแสดงข้อมูลชุดใหม่
+    usersListEl.innerHTML = "";
 
     if (users.length === 0) {
-      //ตรวจสอบว่ามีผู้ใช้เป็น0คนหรือไม่
-      emptyEl.removeAttribute("hidden"); //แสดงข้อความว่าไม่มีข้อมูล
-      usersListEl.setAttribute("hidden", ""); //ซ่อนพื้นที่รายชื่อผู้ใช้
+      emptyEl.textContent =
+        'ยังไม่มีรายชื่อผู้ใช้ กดปุ่ม "+ เพิ่มผู้ใช้ใหม่" เพื่อเริ่มต้น';
+      emptyEl.removeAttribute("hidden");
+      usersListEl.setAttribute("hidden", "");
       return;
     }
 
-    emptyEl.setAttribute("hidden", ""); //ซ่อนข้อความว่าไม่มีข้อมูล
-    usersListEl.removeAttribute("hidden"); //แสดงรายชื่อผู้ใช้
+    emptyEl.setAttribute("hidden", "");
+    usersListEl.removeAttribute("hidden");
 
     users.forEach((user, index) => {
-      //forEach() ใช้วนลูปข้อมูลผู้ใช้ทุกคนใน Array
       const li = document.createElement("li");
-      li.className = "user-item"; //กำหนดชื่อคลาสเพื่อใช้ตกแต่งcss
+      li.className = "user-item";
 
       if (editingId === user.id) {
-        //เปรียบเทียบว่าID ของผู้ใช้ที่กำลังแก้ไข กับ ID ของผู้ใช้ในรอบปัจจุบัน ตรงกันหรือไม่
         // โหมดแก้ไข (Update)
-        const editForm = document.createElement("form"); //สร้าง Form สำหรับแก้ไขชื่อผู้ใช้
-        editForm.className = "edit-inline-form"; //กำหนด Class สำหรับตกแต่งด้วย CSS
+        const editForm = document.createElement("form");
+        editForm.className = "edit-inline-form";
 
-        const input = document.createElement("input"); //สร้างช่องกรอกข้อมูล
-        input.type = "text"; //กำหนดให้กรอกข้อความ
-        input.value = user.name; //นำชื่อเดิมมาแสดงในช่องกรอก
-        input.maxLength = 100; //จำกัดความยาวไม่ให้เกิน100ตัว
-        input.required = true; //กำหนดว่าต้องกรอกข้อมูล
-        input.setAttribute("aria-label", "แก้ไขชื่อผู้ใช้"); //กำหนดคำอธิบายช่องกรอกสำหรับเทคโนโลยีช่วยเหลือ
+        const fieldsWrap = document.createElement("div");
+        fieldsWrap.className = "edit-fields";
 
-        const actions = document.createElement("div"); //สร้างพื้นที่สำหรับจัดวางปุ่มบันทึกและยกเลิก
+        const usernameInput = document.createElement("input");
+        usernameInput.type = "text";
+        usernameInput.value = user.username;
+        usernameInput.maxLength = 100;
+        usernameInput.required = true;
+        usernameInput.placeholder = "ชื่อผู้ใช้ (Username)";
+        usernameInput.setAttribute("aria-label", "แก้ไขชื่อผู้ใช้");
+
+        const passwordInput = document.createElement("input");
+        passwordInput.type = "password";
+        passwordInput.maxLength = 100;
+        passwordInput.placeholder = "รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)";
+        passwordInput.autocomplete = "new-password";
+        passwordInput.setAttribute("aria-label", "แก้ไขรหัสผ่าน");
+
+        const emailInput = document.createElement("input");
+        emailInput.type = "email";
+        emailInput.value = user.email;
+        emailInput.maxLength = 120;
+        emailInput.placeholder = "อีเมล";
+        emailInput.setAttribute("aria-label", "แก้ไขอีเมล");
+
+        const actions = document.createElement("div");
         actions.className = "item-actions";
 
-        const saveBtn = document.createElement("button"); //สร้างปุ่มบันทึก
-        saveBtn.type = "submit"; //ทำให้ปุ่มส่งข้อมูลForm
-        saveBtn.className = "btn-save btn-sm"; //กำหนดclass แต่งcss
-        saveBtn.textContent = "บันทึก"; //กำหนดข้อความปุ่มบันทึก
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "submit";
+        saveBtn.className = "btn-save btn-sm";
+        saveBtn.textContent = "บันทึก";
 
-        const cancelBtn = document.createElement("button"); //สร้างปุ่มยกเลิก
-        cancelBtn.type = "button"; //กำหนดให้เป็นbuttonเพื่อไม่ให้ส่งForm
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
         cancelBtn.className = "btn-secondary btn-sm";
         cancelBtn.textContent = "ยกเลิก";
         cancelBtn.addEventListener("click", () => {
@@ -261,113 +332,136 @@
           renderUsers();
         });
 
-        input.addEventListener("keydown", (e) => {
-          //addEventListener("click") ตรวจจับเหตุการณ์เมื่อผู้ใช้คลิกปุ่ม
+        const handleEscape = (e: KeyboardEvent) => {
           if (e.key === "Escape") {
-            editingId = null; //editingId = null ยกเลิกสถานะการแก้ไข
-            renderUsers(); //renderUsers() เรียกแสดงข้อมูลใหม่ ทำให้กลับไปเป็นโหมดปกติ
+            editingId = null;
+            renderUsers();
           }
+        };
+        usernameInput.addEventListener("keydown", handleEscape);
+        passwordInput.addEventListener("keydown", handleEscape);
+        emailInput.addEventListener("keydown", handleEscape);
+
+        editForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          saveBtn.disabled = true;
+          await updateUser(
+            user.id,
+            usernameInput.value,
+            passwordInput.value,
+            emailInput.value,
+          );
+          saveBtn.disabled = false;
         });
 
-        editForm.addEventListener("submit", (e) => {
-          //ตรวจจับเหตุการณืเมื่อมีการส่งฟอร์ม
-          e.preventDefault(); //ป้องกันพฤติกรรมเริ่มต้นของ Form เช่น การรีโหลดหน้าเว็บ
-          updateUser(user.id, input.value); //updateUser() เรียกฟังก์ชันแก้ไขข้อมูล / user.id ส่ง ID ของผู้ใช้ที่กำลังแก้ไข / input.value ส่งชื่อใหม่ที่กรอกเข้ามา
-        });
-
-        actions.append(saveBtn, cancelBtn); //นำปุ่มบันทึกและยกเลิกไปใส่ในพื้นที่ปุ่ม
-        editForm.append(input, actions); //นำช่องกรอกและพื้นที่ปุ่มไปใส่ใน Form
-        li.appendChild(editForm); //นำ Form ไปใส่ในรายการผู้ใช้
+        fieldsWrap.append(usernameInput, passwordInput, emailInput);
+        actions.append(saveBtn, cancelBtn);
+        editForm.append(fieldsWrap, actions);
+        li.appendChild(editForm);
 
         queueMicrotask(() => {
-          //queueMicrotask() กำหนดให้คำสั่งทำงานหลังจากโค้ดปัจจุบันทำงานเสร็จในรอบ Microtask
-          input.focus(); //ให้เคอร์เซอร์ไปอยู่ในช่องกรอก
-          input.select(); //เลือกข้อความทั้งหมดในช่องกรอก เพื่อให้แก้ไขได้สะดวก
+          usernameInput.focus();
+          usernameInput.select();
         });
       } else {
         // โหมดแสดงผลปกติ (Read)
-        const info = document.createElement("div"); //สร้างพื้นที่สำหรับแสดงลำดับและชื่อผู้ใช้
+        const info = document.createElement("div");
         info.className = "user-info";
 
-        const badge = document.createElement("span"); //สร้าง Element แสดงลำดับผู้ใช้
+        const topRow = document.createElement("div");
+        topRow.className = "user-top-row";
+
+        const badge = document.createElement("span");
         badge.className = "user-index";
         badge.textContent = `${index + 1}.`;
 
-        const nameSpan = document.createElement("span"); //สร้าง Element แสดงชื่อผู้ใช้
+        const nameSpan = document.createElement("span");
         nameSpan.className = "user-name";
-        nameSpan.textContent = user.name; // นำชื่อผู้ใช้จากข้อมูลมาแสดง
+        nameSpan.textContent = user.username;
 
-        info.append(badge, nameSpan); //นำลำดับและชื่อผู้ใช้มาใส่ในพื้นที่แสดงข้อมูล
+        const emailSpan = document.createElement("span");
+        emailSpan.className = "user-email";
+        emailSpan.textContent = `(${user.email})`;
 
-        const actions = document.createElement("div"); //สร้างพื้นที่สำหรับจัดวางปุ่มจัดการข้อมูลผู้ใช้
+        topRow.append(badge, nameSpan, emailSpan);
+
+        const hashRow = document.createElement("div");
+        hashRow.className = "user-hash";
+        hashRow.title = user.passwordHash;
+        hashRow.textContent = `PW Hash: ${user.passwordHash.slice(0, 24)}...`;
+
+        info.append(topRow, hashRow);
+
+        const actions = document.createElement("div");
         actions.className = "item-actions";
 
-        const editBtn = document.createElement("button"); //สร้างปุ่มแก้ไข
+        const editBtn = document.createElement("button");
         editBtn.type = "button";
         editBtn.className = "btn-edit btn-sm";
-        editBtn.textContent = "แก้ไข"; //กำหนดข้อความบนปุ่ม
+        editBtn.textContent = "แก้ไข";
         editBtn.addEventListener("click", () => {
-          //เมื่อ User กดปุ่มแก้ไข ระบบจะกำหนด ID ของผู้ใช้ที่ต้องการแก้ไขไว้ในตัวแปร editingId
           editingId = user.id;
-          renderUsers(); //renderUsers() จะตรวจสอบว่า ID ของผู้ใช้ตรงกับ editingId หรือไม่ หากตรงกันจะแสดงช่อง Input ให้แก้ไขชื่อ
-        }); // เมื่อกดบันทึกจากการแก้ไขข้อมูล จะเรียกฟังก์ชัน updateUser()
+          renderUsers();
+        });
 
-        const deleteBtn = document.createElement("button"); //สร้างปุ่มสำหรับลบข้อมูลผู้ใช้
+        const deleteBtn = document.createElement("button");
         deleteBtn.type = "button";
         deleteBtn.className = "btn-delete btn-sm";
         deleteBtn.textContent = "ลบ";
+        if (
+          currentUsername &&
+          user.username.toLowerCase() === currentUsername.toLowerCase()
+        ) {
+          deleteBtn.disabled = true;
+          deleteBtn.title = "ไม่สามารถลบบัญชีที่กำลังเข้าสู่ระบบอยู่ได้";
+        }
         deleteBtn.addEventListener("click", () => {
-          deleteUser(user.id); //เมื่อผู้ใช้กดปุ่มลบ ระบบจะเรียก deleteUser() พร้อมส่ง ID ของผู้ใช้ที่ต้องการลบไปด้วย
+          void deleteUser(user.id);
         });
 
-        actions.append(editBtn, deleteBtn); //นำปุ่มแก้ไขและลบไปใส่ในพื้นที่ปุ่ม
-        li.append(info, actions); //นำพื้นที่แสดงชื่อและพื้นที่ปุ่มไปใส่ในรายการผู้ใช้
+        actions.append(editBtn, deleteBtn);
+        li.append(info, actions);
       }
 
-      usersListEl.appendChild(li); //นำรายการผู้ใช้ที่สร้างเสร็จแล้วไปเพิ่มในพื้นที่แสดงรายชื่อบนเว็บไซต์ คำสั่งนี้อยู่ภายใน forEach() จึงทำงานซ้ำตามจำนวนผู้ใช้ ทำให้แสดงผู้ใช้ได้ครบทุกคน
+      usersListEl.appendChild(li);
     });
   }
 
-  // เปิดฟอร์มเพิ่มชื่อผู้ใช้ใหม่ การเพิ่มข้อมูลผู้ใช้
+  // เปิดฟอร์มเพิ่มผู้ใช้ใหม่
   openAddBtn?.addEventListener("click", () => {
-    //?. (Optional Chaining) ตรวจสอบว่ามีปุ่มอยู่หรือไม่ก่อนเรียกใช้งาน
-    if (!addForm || !newUserInput) return; //ตรวจสอบว่ามีฟอร์มและช่องกรอกข้อมูลหรือไม่ ถ้าไม่มีให้หยุดทำงาน
-    addForm.removeAttribute("hidden"); //นำ Attribute hidden ออก เพื่อแสดงฟอร์ม
-    newUserInput.focus(); //ให้เคอร์เซอร์ไปอยู่ในช่องกรอกทันที
+    if (!addForm || !newUserInput) return;
+    addForm.removeAttribute("hidden");
+    newUserInput.focus();
   });
 
-  // ปิดฟอร์มเพิ่มชื่อผู้ใช้ใหม่
+  // ปิดฟอร์มเพิ่มผู้ใช้ใหม่
   cancelAddBtn?.addEventListener("click", () => {
-    if (!addForm || !newUserInput) return;
-    newUserInput.value = ""; //ล้างข้อความในช่องกรอก
-    addForm.setAttribute("hidden", ""); //เพิ่มAttibute hiddenเพื่อซ่อนฟอร์ม
-  }); //เมื่อกดยกเลิก ระบบจะล้างข้อความที่กรอกและซ่อนฟอร์ม
+    if (!addForm || !newUserInput || !newPasswordInput || !newEmailInput) return;
+    newUserInput.value = "";
+    newPasswordInput.value = "";
+    newEmailInput.value = "";
+    addForm.setAttribute("hidden", "");
+  });
 
-  // ส่งฟอร์มเพิ่มชื่อผู้ใช้ใหม่
-  addForm?.addEventListener("submit", (e) => {
-    //ตรวจจับเมื่อผู้ใช้ส่งฟอร์ม / e คือตัวแปรเก็บข้อมูลเหตุการณ์ที่เกิดขึ้น
-    e.preventDefault(); //ป้องกันการทำงานเริ่มต้นของ Form เช่น การรีโหลดหน้าเว็บ
-    if (!newUserInput) return; //ตรวจสอบว่ามีช่องกรอกข้อมูลหรีอไม่
-    if (createUser(newUserInput.value)) {
-      //เรียกฟังก์ชันเพิ่มผู้ใช้ โดยส่งชื่อที่กรอกเข้าไป
-      newUserInput.value = ""; //ล้าฃช่องกรอกเมื่อเพิ่มข้อมูลสำเร็จ
-      newUserInput.focus(); // ให้เคอร์เซอร์กลับไปช่องกรอกเมื่อเพิ่มข้อมูลสำเร็จ
+  // ส่งฟอร์มเพิ่มผู้ใช้ใหม่
+  addForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!newUserInput || !newPasswordInput || !newEmailInput) return;
+    const ok = await createUser(
+      newUserInput.value,
+      newPasswordInput.value,
+      newEmailInput.value,
+    );
+    if (ok) {
+      newUserInput.value = "";
+      newPasswordInput.value = "";
+      newEmailInput.value = "";
+      newUserInput.focus();
     }
-  }); //เมื่อส่งฟอร์ม ระบบจะนำชื่อไปเพิ่มใน Session Storage หากเพิ่มสำเร็จจะล้างช่องกรอกและพร้อมให้เพิ่มข้อมูลใหม่
-
-  // ล้างรายชื่อผู้ใช้ทั้งหมดใน sessionStorage
-  clearAllBtn?.addEventListener("click", () => {
-    if (!confirm("ต้องการลบรายชื่อผู้ใช้ทั้งหมดออกจาก Session Storage หรือไม่?")) {
-      return;
-    } //confirm() แสดงกล่องข้อความเพื่อยืนยันการลบข้อมูล หากกด Cancel จะได้ค่า false ระบบจะหยุดทำงาน แต่ถ้ากด OK จะได้ค่า true ระบบจะดำเนินการลบข้อมูลผู้ใช้ทั้งหมดต่อไป
-    sessionStorage.removeItem(STORAGE_KEY); //ลบข้อมูลทั้งหมดที่เก็บไว้ภายใต้ Key ที่กำหนดไว้ใน STORAGE_KEY ซึ่งในที่นี้คือ "crudUsers"
-    editingId = null; //ยกเลิกสถานะ
-    renderUsers();
-    showFeedback("ล้างรายชื่อผู้ใช้ทั้งหมดเรียบร้อยแล้ว");
   });
 
   // โหลดรายการครั้งแรกเมื่อเปิดหน้าเว็บ
-  renderUsers();
+  void loadUsers();
 </script>
 
 <style>
@@ -414,14 +508,26 @@
 
   .add-form {
     display: flex;
+    flex-direction: column;
     gap: 8px;
     margin-bottom: 12px;
-    flex-wrap: wrap;
+    padding: 12px;
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+  }
+
+  .form-fields,
+  :global(.edit-fields) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
   }
 
   .add-form input,
   :global(.edit-inline-form input) {
-    flex: 1 1 200px;
+    width: 100%;
     padding: 8px 12px;
     border: 1px solid #d1d5db;
     border-radius: 8px;
@@ -441,12 +547,12 @@
   .form-actions {
     display: flex;
     gap: 6px;
+    justify-content: flex-end;
   }
 
   .btn-primary,
   .btn-save,
   .btn-secondary,
-  .btn-danger-outline,
   :global(.btn-edit),
   :global(.btn-delete),
   :global(.btn-save),
@@ -482,6 +588,13 @@
     background: #15803d;
   }
 
+  .btn-save:disabled,
+  :global(.btn-save:disabled),
+  :global(.btn-delete:disabled) {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
   .btn-secondary,
   :global(.btn-secondary) {
     background: #e5e7eb;
@@ -491,16 +604,6 @@
   .btn-secondary:hover,
   :global(.btn-secondary:hover) {
     background: #d1d5db;
-  }
-
-  .btn-danger-outline {
-    background: transparent;
-    color: #dc2626;
-    border: 1px solid #fca5a5;
-  }
-
-  .btn-danger-outline:hover {
-    background: #fef2f2;
   }
 
   :global(.btn-edit) {
@@ -573,10 +676,17 @@
 
   :global(.user-info) {
     display: flex;
-    align-items: center;
-    gap: 8px;
+    flex-direction: column;
+    gap: 2px;
     min-width: 0;
     flex: 1;
+  }
+
+  :global(.user-top-row) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
   }
 
   :global(.user-index) {
@@ -588,8 +698,21 @@
   :global(.user-name) {
     font-size: 15px;
     color: #111827;
-    font-weight: 500;
+    font-weight: 600;
     word-break: break-word;
+  }
+
+  :global(.user-email) {
+    font-size: 12px;
+    color: #6b7280;
+    word-break: break-all;
+  }
+
+  :global(.user-hash) {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    color: #4b5563;
+    word-break: break-all;
   }
 
   :global(.item-actions) {
@@ -600,10 +723,13 @@
 
   :global(.edit-inline-form) {
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: 8px;
     width: 100%;
-    flex-wrap: wrap;
+  }
+
+  :global(.edit-inline-form .item-actions) {
+    justify-content: flex-end;
   }
 
   .sr-only {

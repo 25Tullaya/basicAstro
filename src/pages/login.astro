@@ -14,9 +14,9 @@ if (Astro.request.method === "POST") {
   const username = String(form.get("username") ?? "").trim(); //รับชื่อผู้ใช้ / form.get ดึงข้อมูลจากช่อง
   const userPW = String(form.get("userPW") ?? form.get("password") ?? ""); //รับรหัสผ่าน
 
-  const user = verifyUser(username, userPW); //ตรวจสอบ Username และ Password555
+  const user = await verifyUser(username, userPW); //ตรวจสอบ Username และ Password ด้วย bcrypt.compare
   if (user) {
-    Astro.cookies.set("session123", createSession(user.username), {
+    Astro.cookies.set("session", createSession(user.username), {
       //กำหนดค่า Cookie / "session123" คือชื่อ Cookie / เรียกฟังก์ชันสร้าง Session โดยใช้ชื่อผู้ใช้ แก้แล้ว 555555555555555555555555
       httpOnly: true, //ให้ Cookie เป็น HttpOnly ลดความเสี่ยงจากการขโมย Session ผ่าน JavaScript 555555555555555555555
       sameSite: "lax", //อนุญาตการส่ง Cookie ข้ามเว็บไซต์ในบางกรณี

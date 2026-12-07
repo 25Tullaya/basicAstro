@@ -8,15 +8,15 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   const contentType = request.headers.get("content-type") ?? "";
   if (contentType.includes("application/json")) {
     const body = await request.json().catch(() => ({}));
-    username = String(body?.username ?? "").trim();
+    username = String(body?.username ?? body?.email ?? "").trim();
     userPW = String(body?.userPW ?? body?.password ?? "");
   } else {
     const form = await request.formData();
-    username = String(form.get("username") ?? "").trim();
+    username = String(form.get("username") ?? form.get("email") ?? "").trim();
     userPW = String(form.get("userPW") ?? form.get("password") ?? "");
   }
 
-  const user = verifyUser(username, userPW);
+  const user = await verifyUser(username, userPW);
   if (!user) {
     return new Response(
       JSON.stringify({
